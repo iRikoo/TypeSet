@@ -5,10 +5,24 @@
   import Brand from './Brand.svelte'
   import { SITE } from '../lib/site'
 
-  /** Fade a card up when it scrolls into view; --i staggers the cards. */
-  function reveal(node: HTMLElement) {
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { node.classList.add('in'); io.disconnect(); setTimeout(() => node.style.setProperty('--i', '0'), 1000) } }, { threshold: 0.2 })
-    io.observe(node)
+  /**
+   * Pop cards in one by one whenever they scroll into view (down or back up), and reset them once they
+   * leave, so the animation plays again next time.
+   */
+  function popIn(section: HTMLElement) {
+    const io = new IntersectionObserver((entries) => {
+      const entering = entries.filter((e) => e.isIntersecting).sort((a, b) =>
+        a.boundingClientRect.top - b.boundingClientRect.top || a.boundingClientRect.left - b.boundingClientRect.left)
+      // Scrolling up, cards enter from the top: order the batch so the nearest edge pops first.
+      if (entering.length && entering[0].boundingClientRect.top < 0) entering.reverse()
+      entering.forEach((e, n) => {
+        const el = e.target as HTMLElement
+        el.style.setProperty('--d', n * 110 + 'ms')
+        el.classList.add('in')
+      })
+      for (const e of entries) if (!e.isIntersecting) (e.target as HTMLElement).classList.remove('in')
+    }, { threshold: 0.15 })
+    for (const card of section.children) io.observe(card)
     return { destroy: () => io.disconnect() }
   }
   // Required by the AGPL (TypeSet uses MuPDF): visitors must be offered the source. Set at build time.
@@ -25,23 +39,23 @@
 
   <section class="card"><Dropzone /></section>
 
-  <section class="features">
-    <div class="feature" use:reveal style="--i: 0">
+  <section class="features" use:popIn>
+    <div class="feature">
       <div class="f-icon">{@html icons.fixText}</div>
       <h3>Fix Text</h3>
       <p>Click a word, type the correction. The original glyphs are redacted from the file.</p>
     </div>
-    <div class="feature" use:reveal style="--i: 1">
+    <div class="feature">
       <div class="f-icon">{@html icons.addText}</div>
       <h3>Add Text</h3>
       <p>Place new text anywhere, in any size and colour.</p>
     </div>
-    <div class="feature" use:reveal style="--i: 2">
+    <div class="feature">
       <div class="f-icon">{@html icons.sign}</div>
       <h3>Sign</h3>
       <p>Draw your signature or upload an image, then drop it in place.</p>
     </div>
-    <div class="feature" use:reveal style="--i: 3">
+    <div class="feature">
       <div class="f-icon">{@html icons.erase}</div>
       <h3>Remove</h3>
       <p>Take out an old signature, image or stamp with one click.</p>
@@ -86,10 +100,15 @@
   .features { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; width: 100%; margin-top: 72px; }
   .feature {
     position: relative; overflow: hidden; padding: 24px; border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-sm);
-    opacity: 0; transform: translateY(18px);
-    transition: opacity 0.6s var(--ease) calc(var(--i) * 90ms), transform 0.6s var(--ease) calc(var(--i) * 90ms), box-shadow 0.3s var(--ease);
+    opacity: 0; transform: translateY(28px) scale(0.9);
+    transition: transform 0.3s var(--ease), box-shadow 0.3s var(--ease);
   }
-  .feature:global(.in) { opacity: 1; transform: none; }
+  .feature:global(.in) { opacity: 1; transform: none; animation: pop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) var(--d, 0ms) backwards; }
+  @keyframes pop {
+    from { opacity: 0; transform: translateY(28px) scale(0.9); }
+    60% { opacity: 1; }
+    to { opacity: 1; transform: none; }
+  }
   .feature::after {
     content: ''; position: absolute; inset: 0; pointer-events: none;
     background: linear-gradient(115deg, transparent 35%, color-mix(in srgb, var(--text) 7%, transparent) 50%, transparent 65%);
@@ -97,13 +116,13 @@
   }
   .f-icon { transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); }
   @media (hover: hover) {
-    .feature:global(.in):hover { transform: translateY(-4px); box-shadow: var(--shadow-md); transition-delay: 0s; }
+    .feature:global(.in):hover { transform: translateY(-4px); box-shadow: var(--shadow-md); }
     .feature:hover::after { transform: translateX(120%); }
     .feature:hover .f-icon { transform: scale(1.12) rotate(-6deg); }
   }
-  .feature:global(.in):active { transform: scale(0.98); transition-duration: 0.15s; transition-delay: 0s; }
+  .feature:global(.in):active { transform: scale(0.98); transition-duration: 0.15s; }
   @media (prefers-reduced-motion: reduce) {
-    .feature { opacity: 1; transform: none; transition: box-shadow 0.3s var(--ease); }
+    .feature, .feature:global(.in) { opacity: 1; transform: none; animation: none; transition: box-shadow 0.3s var(--ease); }
     .feature::after { display: none; }
   }
   .f-icon { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }

@@ -7,6 +7,10 @@ TypeSet is a browser-only PDF editor for the small fixes people actually need:
   copy-paste find only the new text.
 - **Add Text**: place new text anywhere, 8–72 pt, any colour.
 - **Sign**: draw a signature or upload a PNG/JPEG, then move and resize it.
+- **Remove**: take out an existing signature, image, drawing, stamp or annotation with one click, or drag a
+  box to erase an area. Signed PDFs get a one-click **Remove signature** button. Undo or Restore brings it back.
+
+Light, Dark and System appearance; works on phones.
 
 Download saves `<original-name>-edited.pdf`.
 
@@ -22,7 +26,8 @@ third-party requests.
   the original). Characters outside those fonts (for example Chinese, Japanese or Korean) can't be used;
   the app tells you before you download.
 - Fix Text works on horizontal text. Scanned pages have no real text, so Fix Text is turned off for them.
-- Editing a digitally signed PDF invalidates its signature. The app warns you when it detects one.
+- Editing a digitally signed PDF invalidates its signature. The app warns you when it detects one, and can
+  remove the signature field.
 - Password-protected PDFs must be unlocked in another app first.
 - Files up to 50 MB.
 

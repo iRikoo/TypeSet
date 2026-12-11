@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fitInside } from '../src/lib/edit/image'
 import { hitTestWord } from '../src/lib/edit/hitTest'
-import { sampleBackground } from '../src/lib/edit/background'
 import { fitFontSize } from '../src/lib/edit/fit'
 import { detectWarnings } from '../src/lib/pdf/warnings'
 import type { Word } from '../src/lib/types'
@@ -22,27 +21,6 @@ describe('hitTestWord', () => {
     expect(hitTestWord(words, 120, 65)?.text).toBe('Jonh')
     expect(hitTestWord(words, 108, 65)).toBeNull()
     expect(hitTestWord(words, 112, 65)?.text).toBe('J')
-  })
-})
-
-describe('sampleBackground', () => {
-  const image = (surround: [number, number, number]) => {
-    const px = new Uint8ClampedArray(20 * 20 * 4)
-    for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) {
-      const o = (y * 20 + x) * 4
-      const inSquare = x >= 5 && x < 15 && y >= 5 && y < 15
-      const c = inSquare ? [0, 0, 0] : surround
-      px.set([...c, 255], o)
-    }
-    return px
-  }
-  const rect = { x: 5, y: 5, w: 10, h: 10 }
-  it('reads white paper', () => {
-    expect(sampleBackground(image([255, 255, 255]), 20, rect, 1)).toEqual([1, 1, 1])
-  })
-  it('reads a tinted surround', () => {
-    const [r, g, b] = sampleBackground(image([255, 250, 205]), 20, rect, 1)
-    expect(r).toBeCloseTo(1, 1); expect(g).toBeCloseTo(250 / 255, 1); expect(b).toBeCloseTo(205 / 255, 1)
   })
 })
 

@@ -1,8 +1,10 @@
 import type { PDFDocument as MuDoc, PDFPage as MuPage } from 'mupdf'
 import type { PageInfo, Rect, Word } from '../types'
 import { loadMupdf } from './mupdf'
+import { redactPage, type FixArea, type RestoredGlyph } from './redact'
 
 let current: MuDoc | null = null
+let currentBytes: Uint8Array | null = null
 
 export function pageInfoOf(page: MuPage): PageInfo {
   const [x0, y0, x1, y1] = page.getBounds()
@@ -53,6 +55,7 @@ export async function openPdf(
       page.destroy()
     }
     current = doc
+    currentBytes = bytes
     return { ok: true, pages }
   } catch {
     doc.destroy()
@@ -65,12 +68,26 @@ function requireDoc(): MuDoc {
   return current
 }
 
+/**
+ * Render a page. With `fixes`, it renders a redacted copy, so the preview shows exactly what Download
+ * will produce: old words gone, lines and shading under them intact.
+ */
 export async function renderPage(
   index: number,
   scale: number,
-): Promise<{ width: number; height: number; rgba: Uint8ClampedArray }> {
+  fixes: FixArea[] = [],
+): Promise<{ width: number; height: number; rgba: Uint8ClampedArray; restored: RestoredGlyph[] }> {
   const mupdf = await loadMupdf()
-  const page = requireDoc().loadPage(index)
+  let scratch: MuDoc | null = null
+  let restored: RestoredGlyph[] = []
+  let page: MuPage
+  if (fixes.length && currentBytes) {
+    scratch = new mupdf.PDFDocument(currentBytes)
+    page = scratch.loadPage(index)
+    restored = redactPage(mupdf, page, fixes)
+  } else {
+    page = requireDoc().loadPage(index)
+  }
   try {
     // Opaque render on white: avoids premultiplied alpha, which canvas ImageData can't take.
     const pix = page.toPixmap(mupdf.Matrix.scale(scale, scale), mupdf.ColorSpace.DeviceRGB, false, true)
@@ -91,9 +108,10 @@ export async function renderPage(
       }
     }
     pix.destroy()
-    return { width, height, rgba }
+    return { width, height, rgba, restored }
   } finally {
     page.destroy()
+    scratch?.destroy()
   }
 }
 
@@ -130,6 +148,8 @@ export function extractWords(page: MuPage): Word[] {
     },
     onChar(c, origin, font, sz, quad) {
       if (/\s/.test(c)) return flush()
+      // Underscore runs are form blanks: keep them apart from a name typed on them.
+      if (text && (c === '_') !== text.endsWith('_')) flush()
       const xs = [quad[0], quad[2], quad[4], quad[6]]
       const ys = [quad[1], quad[3], quad[5], quad[7]]
       const q: [number, number, number, number] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]

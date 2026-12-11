@@ -14,7 +14,7 @@ async function wordsOf(bytes: Uint8Array): Promise<Word[]> {
 async function fixEdit(bytes: Uint8Array, target: string, newText: string): Promise<Edit> {
   const w = (await wordsOf(bytes)).find((x) => x.text === target)!
   return { id: 'f', type: 'fixText', page: 0, rect: w.rect, baseline: w.baseline, newText, size: w.size,
-           color: [0, 0, 0], font: 'Helvetica', background: [1, 1, 1] }
+           color: [0, 0, 0], font: 'Helvetica' }
 }
 
 const addText = (x: number, y: number, text: string): Edit =>

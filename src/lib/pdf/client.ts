@@ -1,5 +1,6 @@
 import type { Edit, PageInfo, Word } from '../types'
 import type { Res } from './rpc'
+import type { FixArea, RestoredGlyph } from './redact'
 
 let worker: Worker | null = null
 let seq = 0
@@ -42,8 +43,8 @@ export const pdfClient = {
     const { copy, transfer } = moved(bytes)
     return call<{ ok: true; pages: PageInfo[] } | { ok: false; reason: 'encrypted' | 'invalid' }>('openPdf', [copy], transfer)
   },
-  renderPage(index: number, scale: number) {
-    return call<{ width: number; height: number; rgba: Uint8ClampedArray }>('renderPage', [index, scale])
+  renderPage(index: number, scale: number, fixes: FixArea[] = []) {
+    return call<{ width: number; height: number; rgba: Uint8ClampedArray; restored: RestoredGlyph[] }>('renderPage', [index, scale, fixes])
   },
   getWords(index: number) {
     return call<Word[]>('getWords', [index])

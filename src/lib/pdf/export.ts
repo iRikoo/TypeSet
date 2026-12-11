@@ -4,12 +4,14 @@ import { pagePointToPdfLib, pageRectToPdfLib } from './coords'
 import { STANDARD_FONT, UNSUPPORTED_CHAR_MESSAGE } from './fonts'
 import { loadMupdf } from './mupdf'
 import { pageInfoOf } from './service'
+import { redactPage, type RestoredGlyph } from './redact'
+import { pickFallbackFont } from './fonts'
 
 import { ADD_TEXT_BASELINE, LINE_HEIGHT } from './layout'
 export { ADD_TEXT_BASELINE, LINE_HEIGHT }
 
 /**
- * 1. MuPDF removes the glyphs under every Fix Text edit (true redaction, no black boxes).
+ * 1. MuPDF removes the glyphs under every Fix Text edit (true redaction, no black boxes, nothing painted over).
  * 2. pdf-lib draws replacement text, new text and signature images.
  */
 export async function exportPdf(original: Uint8Array, edits: Edit[]): Promise<Uint8Array> {
@@ -17,6 +19,7 @@ export async function exportPdf(original: Uint8Array, edits: Edit[]): Promise<Ui
   const doc = new mupdf.PDFDocument(original)
   let pages: PageInfo[]
   let redacted: Uint8Array
+  const restored = new Map<number, RestoredGlyph[]>()
   try {
     pages = Array.from({ length: doc.countPages() }, (_, i) => {
       const p = doc.loadPage(i)
@@ -29,16 +32,7 @@ export async function exportPdf(original: Uint8Array, edits: Edit[]): Promise<Ui
     for (const e of edits) if (e.type === 'fixText') fixesByPage.set(e.page, [...(fixesByPage.get(e.page) ?? []), e])
     for (const [index, fixes] of fixesByPage) {
       const page = doc.loadPage(index)
-      for (const e of fixes) {
-        const annot = page.createAnnotation('Redact')
-        annot.setRect([e.rect.x, e.rect.y, e.rect.x + e.rect.w, e.rect.y + e.rect.h])
-      }
-      page.applyRedactions(
-        false,
-        mupdf.PDFPage.REDACT_IMAGE_NONE,
-        mupdf.PDFPage.REDACT_LINE_ART_NONE,
-        mupdf.PDFPage.REDACT_TEXT_REMOVE,
-      )
+      restored.set(index, redactPage(mupdf, page, fixes.flatMap((e) => (e.type === 'fixText' ? [e] : []))))
       page.destroy()
     }
     const buf = doc.saveToBuffer('')
@@ -63,6 +57,16 @@ export async function exportPdf(original: Uint8Array, edits: Edit[]): Promise<Ui
     }
   }
 
+  // Underscores (form blanks) that sat under a fixed word go back first, under the replacement text.
+  for (const [index, glyphs] of restored) {
+    const info = pages[index]
+    const page = out.getPage(index)
+    for (const g of glyphs) {
+      const at = pagePointToPdfLib(g.x, g.y, info)
+      page.drawText('_', { x: at.x, y: at.y, size: g.size, font: await font(pickFallbackFont(g.fontName)), color: rgb(...g.color), rotate: degrees(info.rotation) })
+    }
+  }
+
   for (const e of edits) {
     const info = pages[e.page]
     const page = out.getPage(e.page)
@@ -71,8 +75,7 @@ export async function exportPdf(original: Uint8Array, edits: Edit[]): Promise<Ui
     if (e.type === 'fixText') {
       const f = await font(e.font)
       encodeCheck(f, e.newText)
-      const bg = pageRectToPdfLib({ x: e.rect.x - 0.5, y: e.rect.y - 0.5, w: e.rect.w + 1, h: e.rect.h + 1 }, info)
-      page.drawRectangle({ x: bg.x, y: bg.y, width: bg.w, height: bg.h, rotate, color: rgb(...e.background) })
+      // No cover-up box: redaction already removed the old glyphs, and a box would hide lines and shading under them.
       const at = pagePointToPdfLib(e.textX ?? e.rect.x, e.baseline, info)
       page.drawText(e.newText, { x: at.x, y: at.y, size: e.size, font: f, color: rgb(...e.color), rotate })
     } else if (e.type === 'addText') {

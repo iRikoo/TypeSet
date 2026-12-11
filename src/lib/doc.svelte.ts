@@ -8,7 +8,7 @@ export const doc = $state({
   /** Text edits whose text the fallback font can't encode; Download is blocked while non-empty. */
   invalidIds: [] as string[],
   toast: null as null | { text: string; tone: 'info' | 'warn' | 'error' },
-  /** Last render of the current page, for background sampling. */
+  /** Last render of the current page. */
   /** Alignment guides shown while dragging text (page points). */
   guides: { x: null as number | null, y: null as number | null },
   /** Font used for the next new text box: the last one picked. */

@@ -6,7 +6,7 @@
   import { screenToPage } from '../lib/pdf/coords'
   import { pickFallbackFont } from '../lib/pdf/fonts'
   import { hitTestWord } from '../lib/edit/hitTest'
-  import { sampleBackground } from '../lib/edit/background'
+  import type { FixArea, RestoredGlyph } from '../lib/pdf/redact'
   import { OVERLAP_WARNING } from '../lib/edit/fit'
   import { rgbCss, startDrag } from '../lib/edit/drag'
   import { cssFont } from '../lib/fontStyle'
@@ -30,23 +30,31 @@
   const page = $derived(doc.pages[editor.page])
   const s = $derived(page && containerWidth ? Math.min(Math.max((containerWidth - 100) / page.width, 0.3), 1.6) : 1)
   const pageEdits = $derived(editor.edits.filter((e) => e.page === editor.page))
+  // Only what changes the rendered pixels: moving or retyping a replacement doesn't trigger a re-render.
+  const fixAreas = $derived(
+    pageEdits.flatMap((e): FixArea[] => (e.type === 'fixText' ? [{ rect: e.rect, baseline: e.baseline, size: e.size, originalSize: e.originalSize }] : [])),
+  )
+  const fixKey = $derived(JSON.stringify(fixAreas))
+  let restored = $state<RestoredGlyph[]>([])
 
   // Render the current page; debounced so window resizes don't flood the worker.
   let token = 0
   $effect(() => {
     const index = editor.page
     const scale = s * Math.min(devicePixelRatio || 1, 2.5)
+    const fixes: FixArea[] = JSON.parse(fixKey)
     if (!page || !containerWidth) return
     const t = ++token
     rendering = true
     const timer = setTimeout(async () => {
       try {
-        const img = await pdfClient.renderPage(index, scale)
+        const img = await pdfClient.renderPage(index, scale, fixes)
         if (t !== token) return
         canvas.width = img.width
         canvas.height = img.height
         canvas.getContext('2d')!.putImageData(new ImageData(img.rgba as Uint8ClampedArray<ArrayBuffer>, img.width, img.height), 0, 0)
         doc.render = { page: index, rgba: img.rgba, width: img.width, scale }
+        restored = img.restored
       } catch (e) {
         showToast(e instanceof Error ? e.message : 'Could not render page.', 'error')
       } finally {
@@ -118,11 +126,9 @@
       updateEdit(existing.id, { newText: text, size, font })
       return
     }
-    const r = doc.render
-    const background = r && r.page === editor.page ? sampleBackground(r.rgba, r.width, word.rect, r.scale) : ([1, 1, 1] as [number, number, number])
     addEdit({
       type: 'fixText', page: editor.page, rect: word.rect, baseline: word.baseline, newText: text,
-      size, originalSize: word.size, color: [0, 0, 0], font, background,
+      size, originalSize: word.size, color: [0, 0, 0], font,
     })
   }
 
@@ -177,11 +183,14 @@
         onclick={onClick}
       >
         <svg class="fixes" class:movable={editor.tool === 'select'} width={page.width * s} height={page.height * s}>
+          {#each restored as g}
+            {@const gf = cssFont(pickFallbackFont(g.fontName))}
+            <text x={g.x * s} y={g.y * s} font-size={g.size * s} font-family={gf.family} fill={rgbCss(g.color)}>_</text>
+          {/each}
           {#each pageEdits as e (e.id)}
             {#if e.type === 'fixText'}
               {@const off = fixDrag?.id === e.id ? fixDrag : { dx: 0, dy: 0 }}
               {@const f = cssFont(e.font)}
-              <rect x={(e.rect.x - 0.5) * s} y={(e.rect.y - 0.5) * s} width={(e.rect.w + 1) * s} height={(e.rect.h + 1) * s} fill={rgbCss(e.background)} />
               {#if editor.selectedId === e.id && fixBoxes[e.id]}
                 {@const b = fixBoxes[e.id]}
                 <rect class="sel" x={b.x + off.dx * s - 2} y={b.y + off.dy * s - 2} width={b.width + 4} height={b.height + 4} rx="2" />

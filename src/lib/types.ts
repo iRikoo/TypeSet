@@ -22,7 +22,7 @@ export type Word = { text: string; rect: Rect; baseline: number; fontName: strin
 
 export type FixTextEdit = {
   id: string; type: 'fixText'; page: number; rect: Rect; baseline: number
-  newText: string; size: number; color: RGB; font: FontKey; background: RGB
+  newText: string; size: number; color: RGB; font: FontKey
   /** Where the replacement starts if moved off the original word (defaults to rect.x). */
   textX?: number
   /** The original word's font size, so a later re-edit can refit from it. */

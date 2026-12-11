@@ -16,6 +16,12 @@ for (let n = 0; n < 3; n++) {
   p.drawRectangle({ x: 72, y: 520, width: 451, height: 60, color: rgb(1, 0.98, 0.8) })
   p.drawText('Reviewer: Alise Johnson', { x: 84, y: 545, size: 12, font: helv })
   p.drawText('Signature: ____________________', { x: 72, y: 200, size: 12, font: helv })
+  // A name typed on an underscore blank, and one on a drawn line: fixing either must keep the line.
+  p.drawText('Prepared by: ______________________________', { x: 72, y: 300, size: 12, font: helv })
+  p.drawText('Manuel Dela Cruz', { x: 160, y: 300, size: 12, font: helv })
+  p.drawText('Approved by:', { x: 72, y: 260, size: 12, font: helv })
+  p.drawLine({ start: { x: 150, y: 258 }, end: { x: 360, y: 258 }, thickness: 0.8, color: rgb(0, 0, 0) })
+  p.drawText('Mariel Santos', { x: 160, y: 260, size: 12, font: helv })
   p.drawText(`Page ${n + 1}`, { x: 280, y: 40, size: 10, font: helv, color: rgb(0.5, 0.5, 0.5) })
   if (n === 2) p.setRotation(degrees(90))
 }

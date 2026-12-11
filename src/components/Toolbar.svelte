@@ -84,7 +84,7 @@
 <style>
   .bar {
     position: sticky; top: 0; z-index: 30; height: 52px; padding: 0 12px;
-    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px;
+    display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px;
     background: var(--glass); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
     border-bottom: 0.5px solid var(--hairline);
   }
@@ -103,4 +103,11 @@
   .segmented button.active { background: var(--surface); box-shadow: var(--shadow-sm), 0 0 0 0.5px var(--hairline); }
   .segmented button:disabled { opacity: 0.35; cursor: default; }
   @media (max-width: 860px) { .segmented span { display: none; } .name { display: none; } }
+  @media (max-width: 520px) {
+    .bar { gap: 6px; padding: 0 6px; }
+    .segmented button { padding: 0 9px; }
+    .right .icon-btn { display: none; }
+    .right .btn { margin-left: 0; padding: 0 12px; font-size: 0; gap: 0; }
+    .right .btn :global(svg) { width: 18px; height: 18px; }
+  }
 </style>

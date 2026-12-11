@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { editor, undo, redo, removeEdit, addEdit } from '../lib/edit/editor.svelte'
+  import { editor, undo, redo, removeEdit, addEdit, updateEdit } from '../lib/edit/editor.svelte'
   import { doc } from '../lib/doc.svelte'
   import { canEncode } from '../lib/pdf/fonts'
   import { fitInside } from '../lib/edit/image'
@@ -36,6 +36,17 @@
     editor.tool = 'select'
   }
 
+  const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
+
+  /** Nudge the selected item: 0.5 pt per press, 5 pt with Shift. */
+  function nudge(id: string, [x, y]: [number, number], big: boolean) {
+    const e = editor.edits.find((x) => x.id === id)
+    if (!e) return
+    const d = big ? 5 : 0.5
+    if (e.type === 'fixText') updateEdit(id, { textX: (e.textX ?? e.rect.x) + x * d, baseline: e.baseline + y * d })
+    else updateEdit(id, { rect: { ...e.rect, x: e.rect.x + x * d, y: e.rect.y + y * d } })
+  }
+
   function onKey(e: KeyboardEvent) {
     const t = e.target as HTMLElement
     const typing = t.isContentEditable || t.tagName === 'INPUT' || t.tagName === 'TEXTAREA'
@@ -46,6 +57,7 @@
     if (mod && k === 'y') { e.preventDefault(); redo(); return }
     if (mod) return
     if ((e.key === 'Delete' || e.key === 'Backspace') && editor.selectedId) { e.preventDefault(); removeEdit(editor.selectedId); return }
+    if (ARROWS[e.key] && editor.selectedId) { e.preventDefault(); nudge(editor.selectedId, ARROWS[e.key], e.shiftKey); return }
     if (e.key === 'Escape') { editor.selectedId = null; editor.tool = 'select'; return }
     if (k === 'v') editor.tool = 'select'
     else if (k === 'f' && !doc.warnings.scanned) editor.tool = 'fixText'

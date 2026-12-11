@@ -1,34 +1,39 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import type { AddTextEdit } from '../lib/types'
+  import type { AddTextEdit, FontKey, Word } from '../lib/types'
   import { editor, removeEdit, updateEdit } from '../lib/edit/editor.svelte'
   import { canEncode, UNSUPPORTED_CHAR_MESSAGE } from '../lib/pdf/fonts'
-  import { startDrag, cssFont, rgbCss, rgbToHex, hexToRgb } from '../lib/edit/drag'
+  import { startDrag, rgbCss, rgbToHex, hexToRgb } from '../lib/edit/drag'
+  import { cssFont } from '../lib/fontStyle'
+  import { snapTargets, snapText } from '../lib/edit/snap'
   import { ADD_TEXT_BASELINE, LINE_HEIGHT } from '../lib/pdf/layout'
   import { doc } from '../lib/doc.svelte'
+  import FontPicker from './FontPicker.svelte'
   import { icons } from './icons'
 
-  let { edit, s }: { edit: AddTextEdit; s: number } = $props()
+  let { edit, s, words }: { edit: AddTextEdit; s: number; words: Word[] } = $props()
 
   let el: HTMLDivElement
   let dx = $state(0)
   let dy = $state(0)
+  let dragging = $state(false)
   let liveError = $state(false)
   const selected = $derived(editor.selectedId === edit.id)
   const error = $derived(liveError || doc.invalidIds.includes(edit.id))
-  const f = $derived(cssFont[edit.font])
+  const f = $derived(cssFont(edit.font))
   // Shift the CSS box so the first CSS baseline sits where export draws it.
   const nudge = $derived((ADD_TEXT_BASELINE - (LINE_HEIGHT - 1) / 2 - 0.9) * edit.size)
 
+  function selectAll() {
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    getSelection()?.removeAllRanges()
+    getSelection()?.addRange(range)
+  }
+
   onMount(() => {
     el.innerText = edit.text
-    if (selected) {
-      el.focus()
-      const range = document.createRange()
-      range.selectNodeContents(el)
-      getSelection()?.removeAllRanges()
-      getSelection()?.addRange(range)
-    }
+    if (selected) { el.focus(); selectAll() }
   })
 
   // Keep the DOM in step with undo/redo while not being typed in.
@@ -47,32 +52,63 @@
     if (t !== edit.text) updateEdit(edit.id, { text: t })
   }
 
-  function drag(e: PointerEvent) {
+  /** Drag to move, snapping the left edge and baseline to the page's text. Hold Alt to place freely. A tap starts editing. */
+  function drag(e: PointerEvent, onTap?: () => void) {
     editor.selectedId = edit.id
+    const targets = snapTargets(words, editor.edits, edit.id)
+    const base = edit.size * ADD_TEXT_BASELINE
     startDrag(
       e,
-      (x, y) => { dx = x; dy = y },
-      (x, y) => {
+      (x, y, ev) => {
+        if (!dragging && Math.hypot(x, y) < 3) return
+        dragging = true
+        const r = ev.altKey
+          ? { x: edit.rect.x + x / s, baseline: edit.rect.y + base + y / s, guideX: null, guideY: null }
+          : snapText(edit.rect.x + x / s, edit.rect.y + base + y / s, targets, 5 / s)
+        dx = (r.x - edit.rect.x) * s
+        dy = (r.baseline - base - edit.rect.y) * s
+        doc.guides = { x: r.guideX, y: r.guideY }
+      },
+      () => {
+        doc.guides = { x: null, y: null }
+        if (!dragging) return onTap?.()
+        dragging = false
+        const rect = { ...edit.rect, x: edit.rect.x + dx / s, y: edit.rect.y + dy / s }
         dx = dy = 0
-        if (x || y) updateEdit(edit.id, { rect: { ...edit.rect, x: edit.rect.x + x / s, y: edit.rect.y + y / s } })
+        updateEdit(edit.id, { rect })
       },
     )
   }
 
+  function onTextPointerDown(e: PointerEvent) {
+    if (document.activeElement === el) return void e.stopPropagation() // editing: let the caret move
+    drag(e, () => { el.focus(); selectAll() })
+  }
+
   const setSize = (size: number) => updateEdit(edit.id, { size: Math.min(72, Math.max(8, Math.round(size))) })
+  function setFont(font: FontKey) {
+    doc.textFont = font
+    updateEdit(edit.id, { font })
+    check()
+  }
 </script>
 
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <div
   class="box"
+  onclick={(e) => e.stopPropagation()}
   class:selected
+  class:dragging
   class:error
   style="left:{edit.rect.x * s + dx}px; top:{(edit.rect.y + nudge) * s + dy}px"
   role="group"
   aria-label="Text box"
 >
-  {#if selected}
-    <div class="hud" role="toolbar" aria-label="Text options">
-      <button class="hud-btn grip" onpointerdown={drag} title="Drag to move" aria-label="Move">{@html icons.grip}</button>
+  {#if selected && !dragging}
+    <div class="hud" role="toolbar" aria-label="Text options" tabindex="-1" onpointerdown={(e) => e.stopPropagation()}>
+      <button class="hud-btn grip" onpointerdown={(e) => drag(e)} title="Drag to move (hold Alt to turn off snapping)" aria-label="Move">{@html icons.grip}</button>
+      <span class="sep"></span>
+      <FontPicker value={edit.font} onchange={setFont} compact />
       <span class="sep"></span>
       <button class="hud-btn" onclick={() => setSize(edit.size - 1)} aria-label="Smaller">{@html icons.minus}</button>
       <input
@@ -95,11 +131,12 @@
     class="text"
     contenteditable="plaintext-only"
     spellcheck="false"
-    style="font-size:{edit.size * s}px; font-family:{f.family}; font-weight:{f.weight}; color:{rgbCss(edit.color)}; line-height:{LINE_HEIGHT}"
+    style="font-size:{edit.size * s}px; font-family:{f.family}; font-weight:{f.weight}; font-style:{f.style}; color:{rgbCss(edit.color)}; line-height:{LINE_HEIGHT}"
     onfocus={() => (editor.selectedId = edit.id)}
     oninput={check}
     onblur={commit}
-    onpointerdown={(e) => e.stopPropagation()}
+    onpointerdown={onTextPointerDown}
+    onclick={(e) => e.stopPropagation()}
     onkeydown={(e) => { if (e.key === 'Escape') { e.currentTarget.blur(); editor.selectedId = null } }}
   ></div>
   {#if error && selected}
@@ -110,11 +147,13 @@
 <style>
   .box { position: absolute; z-index: 2; }
   .text {
-    min-width: 1ch; padding: 0 1px; white-space: pre; outline: none; cursor: text;
+    min-width: 1ch; padding: 0 1px; white-space: pre; outline: none; cursor: move; user-select: none; touch-action: none;
     border-radius: 2px; box-shadow: 0 0 0 1px transparent; transition: box-shadow 0.15s var(--ease);
   }
+  .text:focus { cursor: text; user-select: text; }
   .box:hover .text { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent); }
   .selected .text { box-shadow: 0 0 0 1.5px var(--accent); }
+  .dragging .text { box-shadow: 0 0 0 1.5px var(--accent), var(--shadow-md); }
   .error .text { box-shadow: 0 0 0 1.5px var(--danger); }
   .hud {
     position: absolute; bottom: calc(100% + 8px); left: -6px; display: flex; align-items: center; gap: 2px;

@@ -1,8 +1,8 @@
 /** Pointer drag with capture: reports cumulative screen-pixel deltas, then the final delta once on release. */
 export function startDrag(
   e: PointerEvent,
-  onMove: (dx: number, dy: number) => void,
-  onEnd: (dx: number, dy: number) => void,
+  onMove: (dx: number, dy: number, ev: PointerEvent) => void,
+  onEnd: (dx: number, dy: number, ev: PointerEvent) => void,
 ) {
   e.preventDefault()
   e.stopPropagation()
@@ -10,25 +10,16 @@ export function startDrag(
   target.setPointerCapture(e.pointerId)
   const x0 = e.clientX
   const y0 = e.clientY
-  const move = (ev: PointerEvent) => onMove(ev.clientX - x0, ev.clientY - y0)
+  const move = (ev: PointerEvent) => onMove(ev.clientX - x0, ev.clientY - y0, ev)
   const up = (ev: PointerEvent) => {
     target.removeEventListener('pointermove', move)
     target.removeEventListener('pointerup', up)
     target.removeEventListener('pointercancel', up)
-    onEnd(ev.clientX - x0, ev.clientY - y0)
+    onEnd(ev.clientX - x0, ev.clientY - y0, ev)
   }
   target.addEventListener('pointermove', move)
   target.addEventListener('pointerup', up)
   target.addEventListener('pointercancel', up)
-}
-
-export const cssFont: Record<string, { family: string; weight: number }> = {
-  Helvetica: { family: 'Helvetica, Arial, sans-serif', weight: 400 },
-  HelveticaBold: { family: 'Helvetica, Arial, sans-serif', weight: 700 },
-  TimesRoman: { family: '"Times New Roman", Times, serif', weight: 400 },
-  TimesRomanBold: { family: '"Times New Roman", Times, serif', weight: 700 },
-  Courier: { family: '"Courier New", Courier, monospace', weight: 400 },
-  CourierBold: { family: '"Courier New", Courier, monospace', weight: 700 },
 }
 
 export const rgbCss = (c: [number, number, number]) =>

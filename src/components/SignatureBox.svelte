@@ -34,8 +34,10 @@
   }
 </script>
 
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <div
   class="sig"
+  onclick={(e) => e.stopPropagation()}
   class:selected
   style="left:{edit.rect.x * s + dx}px; top:{edit.rect.y * s + dy}px; width:{edit.rect.w * s + dw}px; height:{(edit.rect.w * s + dw) * ratio}px"
   onpointerdown={move}

@@ -1,4 +1,4 @@
-import type { PageInfo, Word } from './types'
+import type { FontKey, PageInfo, Word } from './types'
 import { pdfClient } from './pdf/client'
 import { editor } from './edit/editor.svelte'
 
@@ -9,6 +9,10 @@ export const doc = $state({
   invalidIds: [] as string[],
   toast: null as null | { text: string; tone: 'info' | 'warn' | 'error' },
   /** Last render of the current page, for background sampling. */
+  /** Alignment guides shown while dragging text (page points). */
+  guides: { x: null as number | null, y: null as number | null },
+  /** Font used for the next new text box: the last one picked. */
+  textFont: 'Helvetica' as FontKey,
   render: null as null | { page: number; rgba: Uint8ClampedArray; width: number; scale: number },
 })
 

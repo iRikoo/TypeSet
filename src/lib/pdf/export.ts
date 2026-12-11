@@ -73,7 +73,7 @@ export async function exportPdf(original: Uint8Array, edits: Edit[]): Promise<Ui
       encodeCheck(f, e.newText)
       const bg = pageRectToPdfLib({ x: e.rect.x - 0.5, y: e.rect.y - 0.5, w: e.rect.w + 1, h: e.rect.h + 1 }, info)
       page.drawRectangle({ x: bg.x, y: bg.y, width: bg.w, height: bg.h, rotate, color: rgb(...e.background) })
-      const at = pagePointToPdfLib(e.rect.x, e.baseline, info)
+      const at = pagePointToPdfLib(e.textX ?? e.rect.x, e.baseline, info)
       page.drawText(e.newText, { x: at.x, y: at.y, size: e.size, font: f, color: rgb(...e.color), rotate })
     } else if (e.type === 'addText') {
       const f = await font(e.font)

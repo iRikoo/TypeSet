@@ -86,6 +86,17 @@ describe('exportPdf', () => {
     expect(words.map((w) => w.text)).toContain('Smith')
   })
 
+  it('draws a moved replacement in the chosen font at its new position', async () => {
+    const src = await makeFixture()
+    const fix = { ...(await fixEdit(src, 'Jonh', 'John')), font: 'TimesRomanBoldItalic' as const, textX: 300, baseline: 400 }
+    const words = await wordsOf(await exportPdf(src, [fix as Edit]))
+    const john = words.find((w) => w.text === 'John')!
+    expect(Math.abs(john.rect.x - 300)).toBeLessThanOrEqual(1)
+    expect(Math.abs(john.baseline - 400)).toBeLessThanOrEqual(1)
+    expect(john.fontName).toMatch(/Times.*Bold.*Italic/i)
+    expect(words.map((w) => w.text)).not.toContain('Jonh')
+  })
+
   it('embeds a signature image', async () => {
     const png = await tinyPng(10)
     const out = await exportPdf(await makeFixture(), [{ id: 's', type: 'signature', page: 0, rect: { x: 300, y: 600, w: 100, h: 40 }, png }])

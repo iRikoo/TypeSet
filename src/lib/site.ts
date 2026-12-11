@@ -1,7 +1,7 @@
 /** Site-wide details shown in the footer. */
 export const SITE = {
   name: 'TypeSet',
-  author: 'Your Name', // ← replace with your name
+  author: 'Raiven Ramos',
   authorUrl: '', // optional link for your name, e.g. a portfolio
 }
 

@@ -8,7 +8,7 @@
   const SOURCE_URL = import.meta.env.VITE_SOURCE_URL as string | undefined
 </script>
 
-<header class="top"><Brand /><ThemeSwitch /></header>
+<header class="top"><div class="top-inner"><Brand size="lg" /><ThemeSwitch size="lg" /></div></header>
 
 <main class="home">
   <section class="hero">
@@ -56,11 +56,29 @@
 </main>
 
 <style>
-  .top { position: fixed; inset: 0 0 auto 0; z-index: 5; height: 56px; padding: 0 20px; display: flex; align-items: center; justify-content: space-between; background: var(--glass); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); border-bottom: 0.5px solid var(--hairline); }
-  .home { min-height: 100%; max-width: 980px; margin: 0 auto; padding: 88px 24px 48px; display: flex; flex-direction: column; align-items: center; }
+    .top { position: fixed; inset: 0 0 auto 0; z-index: 5; height: 68px; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); border-bottom: 0.5px solid var(--hairline); }
+  .top-inner { max-width: 980px; height: 100%; margin: 0 auto; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; }
+  .home { min-height: 100%; max-width: 980px; margin: 0 auto; padding: 140px 24px 48px; display: flex; flex-direction: column; align-items: center; }
   .hero { text-align: center; max-width: 720px; }
   h1 { margin: 0; font-size: clamp(40px, 6vw, 64px); line-height: 1.06; font-weight: 700; letter-spacing: -0.035em; }
   h1 span { color: var(--text-3); }
+  /* Silver shine sweeping across the headline */
+  h1, h1 span {
+    --shine: #aeaeb4;
+    background: linear-gradient(105deg, var(--base) 0%, var(--base) 38%, var(--shine) 50%, var(--base) 62%, var(--base) 100%);
+    background-size: 300% 100%;
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: shine 4.5s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+  }
+  h1 { --base: var(--text); }
+  h1 span { --base: var(--text-3); animation-delay: 0.12s; }
+  :global(:root[data-theme='dark']) h1, :global(:root[data-theme='dark']) h1 span { --shine: #ffffff; }
+  @media (prefers-color-scheme: dark) { :global(:root:not([data-theme='light'])) h1, :global(:root:not([data-theme='light'])) h1 span { --shine: #ffffff; } }
+  :global(:root[data-theme='dark']) h1 { --base: #c7c7cc; }
+  @media (prefers-color-scheme: dark) { :global(:root:not([data-theme='light'])) h1 { --base: #c7c7cc; } }
+  @keyframes shine { 0% { background-position: 100% 0; } 60%, 100% { background-position: 0% 0; } }
+  @media (prefers-reduced-motion: reduce) { h1, h1 span { animation: none; } }
   .lead { margin: 20px auto 0; max-width: 560px; font-size: 21px; line-height: 1.4; color: var(--text-2); letter-spacing: -0.015em; }
   .card { width: 100%; max-width: 520px; margin-top: 48px; }
   .features { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; width: 100%; margin-top: 72px; }
@@ -79,5 +97,5 @@
   .notice a { color: inherit; text-decoration: none; }
   .notice a:hover { color: var(--accent); text-decoration: underline; }
   @media (max-width: 900px) { .features { grid-template-columns: repeat(2, 1fr); } }
-  @media (max-width: 560px) { .features { grid-template-columns: 1fr; } .home { padding-top: 56px; } }
+  @media (max-width: 560px) { .features { grid-template-columns: 1fr; } .home { padding-top: 100px; } }
 </style>

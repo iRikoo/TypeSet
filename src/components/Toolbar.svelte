@@ -75,6 +75,7 @@
 
   <div class="right">
     <span class="theme-slot"><ThemeSwitch /></span>
+    <span class="theme-cycle"><ThemeSwitch cycle /></span>
     <button class="icon-btn" onclick={undo} disabled={!canUndo()} title="Undo (Ctrl+Z)" aria-label="Undo">{@html icons.undo}</button>
     <button class="icon-btn" onclick={redo} disabled={!canRedo()} title="Redo (Ctrl+Shift+Z)" aria-label="Redo">{@html icons.redo}</button>
     <button
@@ -101,6 +102,7 @@
   .brand-slot { display: inline-flex; margin: 0 4px 0 2px; }
   .divider { width: 0.5px; height: 18px; background: var(--hairline-strong); margin: 0 8px; }
   .theme-slot { margin-right: 8px; display: inline-flex; }
+  .theme-cycle { display: none; margin-right: 6px; }
   .right .btn :global(svg) { width: 16px; height: 16px; }
   .name { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .segmented { display: flex; padding: 2px; border-radius: 10px; background: var(--fill); }
@@ -118,6 +120,7 @@
     .bar { gap: 6px; padding: 0 6px; }
     .segmented button { padding: 0 9px; }
     .right .icon-btn, .theme-slot { display: none; }
+    .theme-cycle { display: inline-flex; }
     .right .btn { margin-left: 0; padding: 0 12px; font-size: 0; gap: 0; }
     .right .btn :global(svg) { width: 18px; height: 18px; }
   }

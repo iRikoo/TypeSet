@@ -43,6 +43,10 @@
   .paper { display: block; width: 100%; background: #fff; border-radius: 4px; overflow: hidden; box-shadow: var(--shadow-sm), 0 0 0 0.5px var(--hairline); transition: box-shadow 0.2s var(--ease); }
   .thumb.active .paper { box-shadow: 0 0 0 3px var(--accent); }
   canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 0.3s var(--ease); }
+  .paper { background: linear-gradient(100deg, transparent 30%, rgba(0, 0, 0, 0.06) 50%, transparent 70%) #fff; background-size: 220% 100%; animation: shimmer 1.3s linear infinite; }
+  .paper:has(:global(canvas.ready)) { animation: none; background: #fff; }
+  @keyframes shimmer { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+  @media (prefers-reduced-motion: reduce) { .paper { animation: none; } }
   canvas:global(.ready) { opacity: 1; }
   .num { font-size: 11px; color: var(--text-3); font-weight: 500; padding: 1px 8px; border-radius: 980px; }
   .thumb.active .num { background: var(--accent); color: #fff; }

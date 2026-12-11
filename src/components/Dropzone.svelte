@@ -4,6 +4,7 @@
   import { resetEditor } from '../lib/edit/editor.svelte'
   import { doc, loadDoc } from '../lib/doc.svelte'
   import { icons } from './icons'
+  import Spinner from './Spinner.svelte'
 
   let dragging = $state(false)
   let busy = $state(false)
@@ -50,10 +51,12 @@
   onclick={() => input.click()}
   onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && input.click()}
 >
-  <div class="doc-icon">{@html icons.doc}</div>
   {#if busy}
+    <div class="doc-icon loading"><Spinner size={30} label="Opening PDF" /></div>
     <p class="title">Opening…</p>
+    <p class="sub">Preparing your pages</p>
   {:else}
+    <div class="doc-icon">{@html icons.doc}</div>
     <p class="title">Drop a PDF here</p>
     <p class="sub">or</p>
     <span class="btn btn-primary btn-lg">Choose File</span>
@@ -67,6 +70,8 @@
 {/if}
 
 <style>
+  .doc-icon.loading { display: grid; place-items: center; color: var(--text-2); animation: pop 0.3s var(--ease); }
+  @keyframes pop { from { transform: scale(0.85); opacity: 0; } }
   .drop {
     display: flex; flex-direction: column; align-items: center; gap: 6px;
     padding: 56px 32px 40px; border-radius: 28px; cursor: pointer;

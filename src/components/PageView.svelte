@@ -5,6 +5,7 @@
   import type { FixResult } from './FixTextInput.svelte'
   import type { DistributiveOmit, Edit } from '../lib/types'
   import { doc, wordsFor, removablesFor, showToast } from '../lib/doc.svelte'
+  import Spinner from './Spinner.svelte'
   import { ERASE_ONLY, type Removable } from '../lib/pdf/removables'
   import type { EraseArea, EraseEdit, Rect } from '../lib/types'
   import { pdfClient } from '../lib/pdf/client'
@@ -24,6 +25,14 @@
   let containerWidth = $state(0)
   let canvas = $state<HTMLCanvasElement>()!
   let rendering = $state(true)
+  // Show the spinner only if a render takes a moment, so quick re-renders do not flicker.
+  let showSpinner = $state(false)
+  $effect(() => {
+    if (!rendering) { showSpinner = false; return }
+    const t = setTimeout(() => (showSpinner = true), 250)
+    return () => clearTimeout(t)
+  })
+  let firstPaint = $state(true)
   let pageWords = $state<Word[]>([])
   const words = $derived(pageWords.filter((w) => !w.vertical))
   let fixDrag = $state<null | { id: string; dx: number; dy: number }>(null)
@@ -91,7 +100,7 @@
       } catch (e) {
         showToast(e instanceof Error ? e.message : 'Could not render page.', 'error')
       } finally {
-        if (t === token) rendering = false
+        if (t === token) { rendering = false; firstPaint = false }
       }
     }, 60)
     return () => clearTimeout(timer)
@@ -274,7 +283,9 @@
 <div class="stage" bind:clientWidth={containerWidth}>
   {#if page}
     <div class="paper" style="width:{page.width * s}px; height:{page.height * s}px">
-      <canvas bind:this={canvas} style="width:100%; height:100%" class:dim={rendering}></canvas>
+      <canvas bind:this={canvas} style="width:100%; height:100%" class:dim={rendering && !firstPaint}></canvas>
+      {#if firstPaint}<div class="shimmer"></div>{/if}
+      {#if showSpinner}<div class="page-loading"><Spinner size={28} label="Rendering page" /></div>{/if}
 
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
       <div
@@ -373,6 +384,12 @@
   .paper { position: relative; flex: none; background: #fff; border-radius: 3px; box-shadow: 0 2px 6px rgba(0,0,0,.06), 0 12px 40px rgba(0,0,0,.1), 0 0 0 0.5px rgba(0,0,0,.06); }
   canvas { display: block; border-radius: 3px; transition: opacity 0.2s var(--ease); }
   canvas.dim { opacity: 0.6; }
+  .page-loading { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; color: #6e6e73; z-index: 3; animation: fadein 0.2s var(--ease); }
+  .page-loading :global(.spinner) { padding: 14px; box-sizing: content-box; border-radius: 16px; background: rgba(255, 255, 255, 0.85); box-shadow: var(--shadow-md); backdrop-filter: blur(10px); }
+  .shimmer { position: absolute; inset: 0; border-radius: 3px; pointer-events: none; background: linear-gradient(100deg, transparent 30%, rgba(0, 0, 0, 0.05) 50%, transparent 70%) #fff; background-size: 220% 100%; animation: shimmer 1.3s linear infinite; }
+  @keyframes shimmer { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+  @keyframes fadein { from { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .shimmer { animation: none; } }
   .overlay { position: absolute; inset: 0; }
   .tool-addText { cursor: text; }
   .tool-fixText { cursor: text; user-select: none; touch-action: none; }

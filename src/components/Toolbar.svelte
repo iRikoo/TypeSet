@@ -5,6 +5,7 @@
   import { icons } from './icons'
   import ThemeSwitch from './ThemeSwitch.svelte'
   import Brand from './Brand.svelte'
+  import Spinner from './Spinner.svelte'
 
   let { onSign }: { onSign: () => void } = $props()
   let exporting = $state(false)
@@ -82,7 +83,7 @@
       disabled={exporting || blocked}
       title={blocked ? 'Fix unsupported characters first' : 'Download the edited PDF'}
     >
-      {@html icons.download}{exporting ? 'Saving…' : 'Download'}
+      {#if exporting}<Spinner size={14} label="Saving" />Saving…{:else}{@html icons.download}Download{/if}
     </button>
   </div>
 </header>

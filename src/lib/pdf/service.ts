@@ -1,0 +1,136 @@
+import type { PDFDocument as MuDoc, PDFPage as MuPage } from 'mupdf'
+import type { PageInfo, Rect, Word } from '../types'
+import { loadMupdf } from './mupdf'
+
+let current: MuDoc | null = null
+
+export function pageInfoOf(page: MuPage): PageInfo {
+  const [x0, y0, x1, y1] = page.getBounds()
+  const obj = page.getObject()
+  const rotObj = obj.getInheritable('Rotate')
+  const raw = rotObj.isNumber() ? rotObj.asNumber() : 0
+  const rotation = ((((Math.round(raw / 90) * 90) % 360) + 360) % 360) as PageInfo['rotation']
+  let box = obj.getInheritable('CropBox')
+  if (!box.isArray()) box = obj.getInheritable('MediaBox')
+  const n = box.isArray() ? [0, 1, 2, 3].map((i) => box.get(i).asNumber()) : [0, 0, 612, 792]
+  return {
+    width: x1 - x0,
+    height: y1 - y0,
+    rotation,
+    mediaWidth: Math.abs(n[2] - n[0]),
+    mediaHeight: Math.abs(n[3] - n[1]),
+    cropX: Math.min(n[0], n[2]),
+    cropY: Math.min(n[1], n[3]),
+  }
+}
+
+export async function openPdf(
+  bytes: Uint8Array,
+): Promise<{ ok: true; pages: PageInfo[] } | { ok: false; reason: 'encrypted' | 'invalid' }> {
+  const mupdf = await loadMupdf()
+  current?.destroy()
+  current = null
+  let doc: MuDoc
+  try {
+    const opened = mupdf.Document.openDocument(bytes, 'application/pdf')
+    const pdf = opened.asPDF()
+    if (!pdf) return { ok: false, reason: 'invalid' }
+    doc = pdf
+  } catch {
+    return { ok: false, reason: 'invalid' }
+  }
+  if (doc.needsPassword()) {
+    doc.destroy()
+    return { ok: false, reason: 'encrypted' }
+  }
+  try {
+    const count = doc.countPages()
+    if (count === 0) throw new Error('no pages')
+    const pages: PageInfo[] = []
+    for (let i = 0; i < count; i++) {
+      const page = doc.loadPage(i)
+      pages.push(pageInfoOf(page))
+      page.destroy()
+    }
+    current = doc
+    return { ok: true, pages }
+  } catch {
+    doc.destroy()
+    return { ok: false, reason: 'invalid' }
+  }
+}
+
+function requireDoc(): MuDoc {
+  if (!current) throw new Error('No document is open')
+  return current
+}
+
+export async function renderPage(
+  index: number,
+  scale: number,
+): Promise<{ width: number; height: number; rgba: Uint8ClampedArray }> {
+  const mupdf = await loadMupdf()
+  const page = requireDoc().loadPage(index)
+  try {
+    const pix = page.toPixmap(mupdf.Matrix.scale(scale, scale), mupdf.ColorSpace.DeviceRGB, true, true)
+    const width = pix.getWidth()
+    const height = pix.getHeight()
+    const rgba = new Uint8ClampedArray(pix.getPixels()) // copy out of WASM memory
+    pix.destroy()
+    return { width, height, rgba }
+  } finally {
+    page.destroy()
+  }
+}
+
+export function extractWords(page: MuPage): Word[] {
+  const words: Word[] = []
+  let text = ''
+  let box: [number, number, number, number] | null = null
+  let baseline = 0
+  let fontName = ''
+  let size = 0
+  const flush = () => {
+    if (text && box) {
+      // Font quads include the full ascender/descender (~1.4× size). Trim to the glyph band
+      // around the baseline so hit-testing and redaction don't spill into neighbouring lines.
+      const top = Math.max(box[1], baseline - size * 0.82)
+      const bottom = Math.min(box[3], baseline + size * 0.24)
+      const rect: Rect = { x: box[0], y: top, w: box[2] - box[0], h: Math.max(bottom - top, 1) }
+      words.push({ text, rect, baseline, fontName, size })
+    }
+    text = ''
+    box = null
+  }
+  const st = page.toStructuredText('preserve-whitespace')
+  st.walk({
+    onChar(c, origin, font, sz, quad) {
+      if (/\s/.test(c)) return flush()
+      const xs = [quad[0], quad[2], quad[4], quad[6]]
+      const ys = [quad[1], quad[3], quad[5], quad[7]]
+      const q: [number, number, number, number] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
+      if (!box) {
+        box = q
+        baseline = origin[1]
+        fontName = font.getName()
+        size = sz
+      } else {
+        box = [Math.min(box[0], q[0]), Math.min(box[1], q[1]), Math.max(box[2], q[2]), Math.max(box[3], q[3])]
+      }
+      text += c
+    },
+    endLine: flush,
+  })
+  flush()
+  st.destroy()
+  return words
+}
+
+export async function getWords(index: number): Promise<Word[]> {
+  const page = requireDoc().loadPage(index)
+  try {
+    return extractWords(page)
+  } finally {
+    page.destroy()
+  }
+}

@@ -25,3 +25,6 @@ dist-ssr
 
 # local test documents
 samples/*.pdf
+
+# Local editor/assistant settings
+.claude/

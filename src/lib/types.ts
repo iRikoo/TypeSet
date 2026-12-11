@@ -16,7 +16,8 @@ export type PageInfo = {
   cropY: number
 }
 
-export type Word = { text: string; rect: Rect; baseline: number; fontName: string; size: number }
+/** vertical: the text runs sideways on the displayed page (Fix Text supports horizontal text only). */
+export type Word = { text: string; rect: Rect; baseline: number; fontName: string; size: number; vertical?: boolean }
 
 export type FixTextEdit = {
   id: string; type: 'fixText'; page: number; rect: Rect; baseline: number

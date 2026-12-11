@@ -72,10 +72,24 @@ export async function renderPage(
   const mupdf = await loadMupdf()
   const page = requireDoc().loadPage(index)
   try {
-    const pix = page.toPixmap(mupdf.Matrix.scale(scale, scale), mupdf.ColorSpace.DeviceRGB, true, true)
+    // Opaque render on white: avoids premultiplied alpha, which canvas ImageData can't take.
+    const pix = page.toPixmap(mupdf.Matrix.scale(scale, scale), mupdf.ColorSpace.DeviceRGB, false, true)
     const width = pix.getWidth()
     const height = pix.getHeight()
-    const rgba = new Uint8ClampedArray(pix.getPixels()) // copy out of WASM memory
+    const stride = pix.getStride()
+    const n = pix.getNumberOfComponents()
+    const src = pix.getPixels()
+    const rgba = new Uint8ClampedArray(width * height * 4)
+    for (let y = 0; y < height; y++) {
+      let s = y * stride
+      let d = y * width * 4
+      for (let x = 0; x < width; x++, s += n, d += 4) {
+        rgba[d] = src[s]
+        rgba[d + 1] = src[s + 1]
+        rgba[d + 2] = src[s + 2]
+        rgba[d + 3] = 255
+      }
+    }
     pix.destroy()
     return { width, height, rgba }
   } finally {
@@ -90,20 +104,30 @@ export function extractWords(page: MuPage): Word[] {
   let baseline = 0
   let fontName = ''
   let size = 0
+  let vertical = false
   const flush = () => {
     if (text && box) {
       // Font quads include the full ascender/descender (~1.4× size). Trim to the glyph band
       // around the baseline so hit-testing and redaction don't spill into neighbouring lines.
-      const top = Math.max(box[1], baseline - size * 0.82)
-      const bottom = Math.min(box[3], baseline + size * 0.24)
-      const rect: Rect = { x: box[0], y: top, w: box[2] - box[0], h: Math.max(bottom - top, 1) }
-      words.push({ text, rect, baseline, fontName, size })
+      let rect: Rect
+      if (vertical) {
+        rect = { x: box[0], y: box[1], w: box[2] - box[0], h: box[3] - box[1] }
+      } else {
+        const top = Math.max(box[1], baseline - size * 0.82)
+        const bottom = Math.min(box[3], baseline + size * 0.24)
+        rect = { x: box[0], y: top, w: box[2] - box[0], h: Math.max(bottom - top, 1) }
+      }
+      words.push(vertical ? { text, rect, baseline, fontName, size, vertical } : { text, rect, baseline, fontName, size })
     }
     text = ''
     box = null
   }
   const st = page.toStructuredText('preserve-whitespace')
   st.walk({
+    beginLine(_bbox, _wmode, dir) {
+      flush()
+      vertical = Math.abs(dir[1]) > Math.abs(dir[0])
+    },
     onChar(c, origin, font, sz, quad) {
       if (/\s/.test(c)) return flush()
       const xs = [quad[0], quad[2], quad[4], quad[6]]

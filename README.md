@@ -1,47 +1,46 @@
-# Svelte + TS + Vite
+# PDF Editor
 
-This template should help get you started developing with Svelte and TypeScript in Vite.
+A browser-only PDF editor for the small fixes people actually need:
 
-## Recommended IDE Setup
+- **Fix Text**: click a misspelled word or wrong name and type the correction. The original glyphs are
+  **removed from the file** with MuPDF redaction, not just hidden behind a white box, so search and
+  copy-paste find only the new text.
+- **Add Text**: place new text anywhere, 8–72 pt, any colour.
+- **Sign**: draw a signature or upload a PNG/JPEG, then move and resize it.
 
-[VS Code](https://code.visualstudio.com/) + [Svelte](https://marketplace.visualstudio.com/items?itemName=svelte.svelte-vscode).
+Download saves `<original-name>-edited.pdf`.
 
-## Need an official Svelte framework?
+## Privacy
 
-Check out [SvelteKit](https://github.com/sveltejs/kit#readme), which is also powered by Vite. Deploy anywhere with its serverless-first approach and adapt to various platforms, with out of the box support for TypeScript, SCSS, and Less, and easily-added support for mdsvex, GraphQL, PostCSS, Tailwind CSS, and more.
+Your file never leaves your device. All parsing, rendering and saving happen in your browser
+(MuPDF compiled to WebAssembly, in a Web Worker). There are no uploads, no analytics and no
+third-party requests.
 
-## Technical considerations
+## Limits
 
-**Why use this over SvelteKit?**
+- Fix Text redraws the replacement with a standard PDF font (Helvetica, Times or Courier, picked to match
+  the original). Characters outside those fonts (for example Chinese, Japanese or Korean) can't be used;
+  the app tells you before you download.
+- Fix Text works on horizontal text. Scanned pages have no real text, so Fix Text is turned off for them.
+- Editing a digitally signed PDF invalidates its signature. The app warns you when it detects one.
+- Password-protected PDFs must be unlocked in another app first.
+- Files up to 50 MB.
 
-- It brings its own routing solution which might not be preferable for some users.
-- It is first and foremost a framework that just happens to use Vite under the hood, not a Vite app.
+## Development
 
-This template contains as little as possible to get started with Vite + TypeScript + Svelte, while taking into account the developer experience with regards to HMR and intellisense. It demonstrates capabilities on par with the other `create-vite` templates and is a good starting point for beginners dipping their toes into a Vite + Svelte project.
-
-Should you later need the extended capabilities and extensibility provided by SvelteKit, the template has been structured similarly to SvelteKit so that it is easy to migrate.
-
-**Why `global.d.ts` instead of `compilerOptions.types` inside `jsconfig.json` or `tsconfig.json`?**
-
-Setting `compilerOptions.types` shuts out all other types not explicitly listed in the configuration. Using triple-slash references keeps the default TypeScript setting of accepting type information from the entire workspace, while also adding `svelte` and `vite/client` type information.
-
-**Why include `.vscode/extensions.json`?**
-
-Other templates indirectly recommend extensions via the README, but this file allows VS Code to prompt the user to install the recommended extension upon opening the project.
-
-**Why enable `allowJs` in the TS template?**
-
-While `allowJs: false` would indeed prevent the use of `.js` files in the project, it does not prevent the use of JavaScript syntax in `.svelte` files. In addition, it would force `checkJs: false`, bringing the worst of both worlds: not being able to guarantee the entire codebase is TypeScript, and also having worse typechecking for the existing JavaScript. In addition, there are valid use cases in which a mixed codebase may be relevant.
-
-**Why is HMR not preserving my local component state?**
-
-HMR state preservation comes with a number of gotchas! It has been disabled by default in both `svelte-hmr` and `@sveltejs/vite-plugin-svelte` due to its often surprising behavior. You can read the details [here](https://github.com/rixo/svelte-hmr#svelte-hmr).
-
-If you have state that's important to retain within a component, consider creating an external store which would not be replaced by HMR.
-
-```ts
-// store.ts
-// An extremely simple external store
-import { writable } from 'svelte/store'
-export default writable(0)
+```sh
+npm install
+npm run dev        # http://localhost:5173
+npm test           # unit tests (Vitest)
+npm run check      # type-check
+npm run build      # production build in dist/
+node samples/make-sample.mjs   # writes samples/sample.pdf, a 3-page test document
 ```
+
+Pushing to `main` runs the tests, builds and deploys to GitHub Pages
+(`.github/workflows/deploy.yml`). Enable Pages with "GitHub Actions" as the source in the repo settings.
+
+## Licence
+
+AGPL-3.0-or-later, because this app uses [MuPDF.js](https://mupdf.com) (AGPL). See [LICENSE](LICENSE).
+If you host a modified version, you must offer its source code to your users.

@@ -5,9 +5,8 @@ import { STANDARD_FONT, UNSUPPORTED_CHAR_MESSAGE } from './fonts'
 import { loadMupdf } from './mupdf'
 import { pageInfoOf } from './service'
 
-/** Where the first baseline of an Add Text box sits, as a fraction of font size below the box top. */
-export const ADD_TEXT_BASELINE = 0.9
-export const LINE_HEIGHT = 1.2
+import { ADD_TEXT_BASELINE, LINE_HEIGHT } from './layout'
+export { ADD_TEXT_BASELINE, LINE_HEIGHT }
 
 /**
  * 1. MuPDF removes the glyphs under every Fix Text edit (true redaction, no black boxes).

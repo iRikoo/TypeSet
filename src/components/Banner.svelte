@@ -1,6 +1,19 @@
 <script lang="ts">
-  import { doc } from '../lib/doc.svelte'
+  import { doc, showToast } from '../lib/doc.svelte'
+  import { editor, replaceEdits } from '../lib/edit/editor.svelte'
+  import { pdfClient } from '../lib/pdf/client'
   let dismissed = $state({ scanned: false, signed: false })
+
+  /** Erase every digital signature field in the document, as one undo step. */
+  async function removeSignatures() {
+    const fields = await pdfClient.getSignatureFields()
+    if (!fields.length) return showToast('No visible signature field was found. Use the Remove tool on the page instead.', 'warn', 6000)
+    replaceEdits([], fields.map((f) => ({ type: 'erase' as const, page: f.page, only: 'annotation' as const,
+      rect: { x: f.rect.x - 1.5, y: f.rect.y - 1.5, w: f.rect.w + 3, h: f.rect.h + 3 } })))
+    dismissed.signed = true
+    editor.page = fields[0].page
+    showToast(fields.length === 1 ? 'Signature removed. Undo to bring it back.' : `${fields.length} signatures removed. Undo to bring them back.`)
+  }
 </script>
 
 <div class="banners">
@@ -13,7 +26,10 @@
   {#if doc.warnings.signed && !dismissed.signed}
     <div class="banner" role="status">
       <span>This PDF is digitally signed. Saving changes will invalidate the existing signature.</span>
-      <button class="btn btn-plain" onclick={() => (dismissed.signed = true)}>Dismiss</button>
+      <span class="actions">
+        <button class="btn btn-plain" onclick={removeSignatures}>Remove signature</button>
+        <button class="btn btn-plain" onclick={() => (dismissed.signed = true)}>Dismiss</button>
+      </span>
     </div>
   {/if}
 </div>
@@ -29,6 +45,7 @@
     padding: 8px 8px 8px 16px; border-radius: 14px; font-size: 13px;
     background: var(--warn-bg); color: var(--warn-text); box-shadow: var(--shadow-md);
   }
+  .actions { display: flex; flex: none; }
   .toast {
     position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%); z-index: 50;
     padding: 10px 18px; border-radius: 980px; font-size: 14px; font-weight: 500;

@@ -1,4 +1,5 @@
-import type { Edit, PageInfo, Word } from '../types'
+import type { Edit, EraseArea, PageInfo, Rect, Word } from '../types'
+import type { Removable } from './removables'
 import type { Res } from './rpc'
 import type { FixArea, RestoredGlyph } from './redact'
 
@@ -43,8 +44,14 @@ export const pdfClient = {
     const { copy, transfer } = moved(bytes)
     return call<{ ok: true; pages: PageInfo[] } | { ok: false; reason: 'encrypted' | 'invalid' }>('openPdf', [copy], transfer)
   },
-  renderPage(index: number, scale: number, fixes: FixArea[] = []) {
-    return call<{ width: number; height: number; rgba: Uint8ClampedArray; restored: RestoredGlyph[] }>('renderPage', [index, scale, fixes])
+  renderPage(index: number, scale: number, fixes: FixArea[] = [], erases: EraseArea[] = []) {
+    return call<{ width: number; height: number; rgba: Uint8ClampedArray; restored: RestoredGlyph[] }>('renderPage', [index, scale, fixes, erases])
+  },
+  getRemovables(index: number) {
+    return call<Removable[]>('getRemovables', [index])
+  },
+  getSignatureFields() {
+    return call<{ page: number; rect: Rect }[]>('getSignatureFields', [])
   },
   getWords(index: number) {
     return call<Word[]>('getWords', [index])

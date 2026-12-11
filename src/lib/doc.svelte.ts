@@ -1,4 +1,5 @@
 import type { FontKey, PageInfo, Word } from './types'
+import type { Removable } from './pdf/removables'
 import { pdfClient } from './pdf/client'
 import { editor } from './edit/editor.svelte'
 
@@ -17,6 +18,16 @@ export const doc = $state({
 })
 
 const wordCache = new Map<number, Promise<Word[]>>()
+const removableCache = new Map<number, Promise<Removable[]>>()
+
+export function removablesFor(page: number): Promise<Removable[]> {
+  let r = removableCache.get(page)
+  if (!r) {
+    r = pdfClient.getRemovables(page)
+    removableCache.set(page, r)
+  }
+  return r
+}
 
 export function wordsFor(page: number): Promise<Word[]> {
   let w = wordCache.get(page)
@@ -36,6 +47,7 @@ export function showToast(text: string, tone: 'info' | 'warn' | 'error' = 'info'
 
 export function loadDoc(pages: PageInfo[]) {
   wordCache.clear()
+  removableCache.clear()
   doc.pages = pages
   doc.warnings = { scanned: false, signed: false }
   doc.invalidIds = []
@@ -44,6 +56,7 @@ export function loadDoc(pages: PageInfo[]) {
 
 export function closeDoc() {
   wordCache.clear()
+  removableCache.clear()
   doc.pages = []
   doc.render = null
   editor.original = null

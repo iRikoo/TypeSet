@@ -28,11 +28,12 @@ export async function exportPdf(original: Uint8Array, edits: Edit[]): Promise<Ui
       return info
     })
 
-    const fixesByPage = new Map<number, Edit[]>()
-    for (const e of edits) if (e.type === 'fixText') fixesByPage.set(e.page, [...(fixesByPage.get(e.page) ?? []), e])
-    for (const [index, fixes] of fixesByPage) {
+    const touched = new Set(edits.filter((e) => e.type === 'fixText' || e.type === 'erase').map((e) => e.page))
+    for (const index of touched) {
       const page = doc.loadPage(index)
-      restored.set(index, redactPage(mupdf, page, fixes.flatMap((e) => (e.type === 'fixText' ? [e] : []))))
+      const fixes = edits.flatMap((e) => (e.type === 'fixText' && e.page === index ? [e] : []))
+      const erases = edits.flatMap((e) => (e.type === 'erase' && e.page === index ? [{ rect: e.rect, only: e.only }] : []))
+      restored.set(index, redactPage(mupdf, page, fixes, erases))
       page.destroy()
     }
     const buf = doc.saveToBuffer('')
@@ -86,7 +87,7 @@ export async function exportPdf(original: Uint8Array, edits: Edit[]): Promise<Ui
         const at = pagePointToPdfLib(e.rect.x, e.rect.y + e.size * ADD_TEXT_BASELINE + i * e.size * LINE_HEIGHT, info)
         page.drawText(line, { x: at.x, y: at.y, size: e.size, font: f, color: rgb(...e.color), rotate })
       })
-    } else {
+    } else if (e.type === 'signature') {
       const img = await out.embedPng(e.png)
       const r = pageRectToPdfLib(e.rect, info)
       page.drawImage(img, { x: r.x, y: r.y, width: r.w, height: r.h, rotate })

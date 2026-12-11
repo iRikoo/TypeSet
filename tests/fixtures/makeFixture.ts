@@ -92,3 +92,33 @@ export async function makeSignedFixture(): Promise<Uint8Array> {
   doc.catalog.set(PDFName.of('AcroForm'), ctx.register(acroForm))
   return doc.save()
 }
+
+/**
+ * A form page with three kinds of existing signature: a pasted image, hand-drawn strokes on a ruled line,
+ * and a visible digital signature field (widget with appearance stream and a /V value).
+ */
+export async function makeExistingSignaturesFixture(): Promise<Uint8Array> {
+  const { PDFName, PDFString, rgb: color } = await import('pdf-lib')
+  const doc = await PDFDocument.load(await makeFixture({ lines: ['Name: Jonh Smith', 'Signed by the applicant below'] }))
+  const page = doc.getPage(0)
+  // 1. image signature at page-space (300..420, 100..140)
+  page.drawImage(await doc.embedPng(await tinyPng(10)), { x: 300, y: 842 - 140, width: 120, height: 40 })
+  // 2. drawn signature (strokes) sitting on a ruled line at page y = 300
+  page.drawLine({ start: { x: 72, y: 542 }, end: { x: 260, y: 542 }, thickness: 0.8, color: color(0, 0, 0) })
+  page.drawSvgPath('M 0 0 C 8 -18 16 14 24 0 C 30 -12 38 10 46 0 L 60 -6', { x: 90, y: 552, borderColor: color(0, 0, 0.5), borderWidth: 1.4 })
+  // printed name right next to the strokes: removing the drawing must not take it
+  page.drawText('Witness', { x: 160, y: 546, size: 10, font: await doc.embedFont('Helvetica') })
+  // 3. digital signature widget at page-space (350..500, 250..290)
+  const ctx = doc.context
+  const ap = ctx.stream('0 0 0.6 RG 2 w 10 10 m 40 30 l 70 8 l 140 28 l S', { BBox: [0, 0, 150, 40], Subtype: 'Form', Type: 'XObject' })
+  const widget = ctx.obj({
+    Type: 'Annot', Subtype: 'Widget', FT: 'Sig', T: PDFString.of('Sig1'), F: 4,
+    Rect: [350, 842 - 290, 500, 842 - 250], P: page.ref,
+    V: ctx.obj({ Type: 'Sig', Filter: 'Adobe.PPKLite', SubFilter: 'adbe.pkcs7.detached' }),
+    AP: ctx.obj({ N: ctx.register(ap) }),
+  })
+  const ref = ctx.register(widget)
+  page.node.set(PDFName.of('Annots'), ctx.obj([ref]))
+  doc.catalog.set(PDFName.of('AcroForm'), ctx.obj({ Fields: [ref], SigFlags: 3 }))
+  return doc.save()
+}

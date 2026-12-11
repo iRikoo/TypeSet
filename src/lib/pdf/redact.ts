@@ -1,4 +1,4 @@
-import type { FixTextEdit, Rect } from '../types'
+import type { EraseArea, FixTextEdit, Rect } from '../types'
 
 /**
  * The area whose glyphs a Fix Text edit removes. It stops just below the baseline, so an underline
@@ -55,7 +55,59 @@ export function redactPage(
   mupdf: MuPDF,
   page: MuPage,
   fixes: FixArea[],
+  erases: EraseArea[] = [],
 ): RestoredGlyph[] {
+  const restored = fixes.length ? redactFixes(mupdf, page, fixes) : []
+  if (erases.length) eraseAreas(mupdf, page, erases)
+  return restored
+}
+
+const inside = (b: number[], areas: Rect[]) => {
+  const bw = Math.max(b[2] - b[0], 0.01)
+  const bh = Math.max(b[3] - b[1], 0.01)
+  return areas.some((r) => {
+    const w = Math.min(b[2], r.x + r.w) - Math.max(b[0], r.x)
+    const h = Math.min(b[3], r.y + r.h) - Math.max(b[1], r.y)
+    return w > 0 && h > 0 && (w * h) / (bw * bh) >= 0.5 // mostly inside the erased area
+  })
+}
+
+/**
+ * Erase areas: delete annotations and signature fields mostly inside them, then redact the page content
+ * there. Image pixels inside are blanked (the rest of the image stays, so scans survive), drawings fully
+ * covered are removed, and text is removed.
+ */
+function eraseAreas(mupdf: MuPDF, page: MuPage, erases: EraseArea[]) {
+  const P = mupdf.PDFPage
+  const rects = (pick: (e: EraseArea) => boolean) => erases.filter(pick).map((e) => e.rect)
+
+  const annotAreas = rects((e) => !e.only || e.only === 'annotation')
+  if (annotAreas.length) {
+    for (const w of page.getWidgets()) {
+      if (w.getFieldType() !== 'signature' || !inside(w.getBounds(), annotAreas)) continue
+      w.getObject().delete('V') // the field no longer claims to be signed
+      page.deleteAnnotation(w)
+    }
+    for (const a of page.getAnnotations()) {
+      if (['Link', 'Popup', 'Redact', 'Widget'].includes(a.getType())) continue
+      if (inside(a.getBounds(), annotAreas)) page.deleteAnnotation(a)
+    }
+  }
+
+  // One redaction pass per kind: applyRedactions applies every pending area with the same options.
+  const passes: [Rect[], number, number, number][] = [
+    [rects((e) => !e.only), P.REDACT_IMAGE_PIXELS, P.REDACT_LINE_ART_REMOVE_IF_COVERED, P.REDACT_TEXT_REMOVE],
+    [rects((e) => e.only === 'image'), P.REDACT_IMAGE_PIXELS, P.REDACT_LINE_ART_NONE, P.REDACT_TEXT_NONE],
+    [rects((e) => e.only === 'drawing'), P.REDACT_IMAGE_NONE, P.REDACT_LINE_ART_REMOVE_IF_COVERED, P.REDACT_TEXT_NONE],
+  ]
+  for (const [areas, image, lineArt, text] of passes) {
+    if (!areas.length) continue
+    for (const r of areas) page.createAnnotation('Redact').setRect([r.x, r.y, r.x + r.w, r.y + r.h])
+    page.applyRedactions(false, image, lineArt, text)
+  }
+}
+
+function redactFixes(mupdf: MuPDF, page: MuPage, fixes: FixArea[]): RestoredGlyph[] {
   const areas = fixes.map(redactionRect)
   const overlaps = (b: [number, number, number, number]) =>
     areas.some((r) => b[0] < r.x + r.w && b[2] > r.x && b[1] < r.y + r.h && b[3] > r.y)

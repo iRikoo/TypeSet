@@ -1,10 +1,12 @@
 <script lang="ts">
   import type { FixTextEdit, Word } from '../lib/types'
-  import { editor, addEdit, updateEdit, replaceEdits } from '../lib/edit/editor.svelte'
+  import { editor, addEdit, updateEdit, replaceEdits, removeEdit } from '../lib/edit/editor.svelte'
   import { selectWords, toSelLines, type SelLine } from '../lib/edit/selection'
   import type { FixResult } from './FixTextInput.svelte'
   import type { DistributiveOmit, Edit } from '../lib/types'
-  import { doc, wordsFor, showToast } from '../lib/doc.svelte'
+  import { doc, wordsFor, removablesFor, showToast } from '../lib/doc.svelte'
+  import { ERASE_ONLY, type Removable } from '../lib/pdf/removables'
+  import type { EraseArea, EraseEdit, Rect } from '../lib/types'
   import { pdfClient } from '../lib/pdf/client'
   import { screenToPage } from '../lib/pdf/coords'
   import { pickFallbackFont } from '../lib/pdf/fonts'
@@ -40,7 +42,32 @@
   const fixAreas = $derived(
     pageEdits.flatMap((e): FixArea[] => (e.type === 'fixText' ? [{ rect: e.rect, baseline: e.baseline, size: e.size, originalSize: e.originalSize }] : [])),
   )
-  const fixKey = $derived(JSON.stringify(fixAreas))
+  const pageErases = $derived(pageEdits.filter((e): e is EraseEdit => e.type === 'erase'))
+  const eraseAreas = $derived(pageErases.map((e): EraseArea => ({ rect: e.rect, only: e.only })))
+  const fixKey = $derived(JSON.stringify([fixAreas, eraseAreas]))
+
+  // Remove tool: click a detected item (signature field, image, drawing, annotation) or drag a box.
+  let removables = $state<Removable[]>([])
+  let target = $state<Removable | null>(null)
+  let box = $state<null | { start: { x: number; y: number }; end: { x: number; y: number }; moved: boolean }>(null)
+  const KIND_LABEL: Record<Removable['kind'], string> = {
+    image: 'Image', drawing: 'Drawing', line: 'Line', annotation: 'Annotation', signature: 'Signature field',
+  }
+  const boxRect = (b: NonNullable<typeof box>): Rect => ({
+    x: Math.min(b.start.x, b.end.x), y: Math.min(b.start.y, b.end.y),
+    w: Math.abs(b.end.x - b.start.x), h: Math.abs(b.end.y - b.start.y),
+  })
+  const erased = (r: Rect) => pageErases.some((e) => r.x >= e.rect.x - 0.5 && r.y >= e.rect.y - 0.5 && r.x + r.w <= e.rect.x + e.rect.w + 0.5 && r.y + r.h <= e.rect.y + e.rect.h + 0.5)
+  function targetAt(x: number, y: number): Removable | null {
+    let best: Removable | null = null
+    for (const r of removables) {
+      const q = r.rect
+      if (x < q.x - 2 || x > q.x + q.w + 2 || y < q.y - 2 || y > q.y + q.h + 2 || erased(q)) continue
+      if (!best || q.w * q.h < best.rect.w * best.rect.h) best = r
+    }
+    return best
+  }
+  const padded = (r: Rect, p = 1.5): Rect => ({ x: r.x - p, y: r.y - p, w: r.w + 2 * p, h: r.h + 2 * p })
   let restored = $state<RestoredGlyph[]>([])
 
   // Render the current page; debounced so window resizes don't flood the worker.
@@ -48,13 +75,13 @@
   $effect(() => {
     const index = editor.page
     const scale = s * Math.min(devicePixelRatio || 1, 2.5)
-    const fixes: FixArea[] = JSON.parse(fixKey)
+    const [fixes, erases]: [FixArea[], EraseArea[]] = JSON.parse(fixKey)
     if (!page || !containerWidth) return
     const t = ++token
     rendering = true
     const timer = setTimeout(async () => {
       try {
-        const img = await pdfClient.renderPage(index, scale, fixes)
+        const img = await pdfClient.renderPage(index, scale, fixes, erases)
         if (t !== token) return
         canvas.width = img.width
         canvas.height = img.height
@@ -76,6 +103,14 @@
     hovered = null
     pageWords = []
     wordsFor(index).then((w) => { if (editor.page === index) pageWords = w })
+  })
+
+  $effect(() => {
+    const index = editor.page
+    removables = []
+    target = null
+    if (editor.tool !== 'erase') return
+    removablesFor(index).then((r) => { if (editor.page === index) removables = r })
   })
 
   $effect(() => {
@@ -105,6 +140,12 @@
 
   // Fix Text: click a word, or drag across text (a phrase, or several lines) to retype it all at once.
   function onDown(e: PointerEvent) {
+    if (editor.tool === 'erase' && e.button === 0) {
+      const p = toPage(e)
+      box = { start: p, end: p, moved: false }
+      ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+      return
+    }
     if (editor.tool !== 'fixText' || e.button !== 0) return
     if (fixing) return void (fixing = null)
     const p = toPage(e)
@@ -115,6 +156,11 @@
 
   function onMove(e: PointerEvent) {
     const p = toPage(e)
+    if (editor.tool === 'erase') {
+      if (box) box = { ...box, end: p, moved: box.moved || Math.hypot(p.x - box.start.x, p.y - box.start.y) * s > 4 }
+      else target = targetAt(p.x, p.y)
+      return
+    }
     if (selecting) {
       const moved = selecting.moved || Math.hypot(p.x - selecting.start.x, p.y - selecting.start.y) * s > 4
       selecting = { ...selecting, end: p, moved }
@@ -125,6 +171,18 @@
   }
 
   function onUp() {
+    if (editor.tool === 'erase' && box) {
+      const b = box
+      box = null
+      if (b.moved) {
+        const r = boxRect(b)
+        if (r.w > 2 && r.h > 2) editor.selectedId = addEdit({ type: 'erase', page: editor.page, rect: r })
+      } else if (target) {
+        editor.selectedId = addEdit({ type: 'erase', page: editor.page, rect: padded(target.rect), only: ERASE_ONLY[target.kind] })
+        target = null
+      }
+      return
+    }
     const sel = selecting
     if (!sel) return
     selecting = null
@@ -224,7 +282,7 @@
         onpointerdown={onDown}
         onpointermove={onMove}
         onpointerup={onUp}
-        onpointerleave={() => (hovered = null)}
+        onpointerleave={() => { hovered = null; target = null }}
         onclick={onClick}
       >
         <svg class="fixes" class:movable={editor.tool === 'select' || editor.tool === 'fixText'} width={page.width * s} height={page.height * s}>
@@ -266,6 +324,23 @@
           {:else if e.type === 'signature'}<SignatureBox edit={e} {s} />{/if}
         {/each}
 
+        {#if editor.tool === 'erase'}
+          {#each pageErases as e (e.id)}
+            <div class="erased" class:selected={editor.selectedId === e.id} style="left:{e.rect.x * s}px; top:{e.rect.y * s}px; width:{e.rect.w * s}px; height:{e.rect.h * s}px">
+              <button class="restore" onpointerdown={(ev) => ev.stopPropagation()} onclick={(ev) => { ev.stopPropagation(); removeEdit(e.id) }} title="Bring back what was removed here">Restore</button>
+            </div>
+          {/each}
+          {#if target && !box}
+            <div class="target" style="left:{(target.rect.x - 2) * s}px; top:{(target.rect.y - 2) * s}px; width:{(target.rect.w + 4) * s}px; height:{(target.rect.h + 4) * s}px">
+              <span>Remove {KIND_LABEL[target.kind].toLowerCase()}</span>
+            </div>
+          {/if}
+          {#if box?.moved}
+            {@const r = boxRect(box)}
+            <div class="target band" style="left:{r.x * s}px; top:{r.y * s}px; width:{r.w * s}px; height:{r.h * s}px"></div>
+          {/if}
+        {/if}
+
         {#if doc.guides.x !== null}<div class="guide v" style="left:{doc.guides.x * s}px"></div>{/if}
         {#if doc.guides.y !== null}<div class="guide h" style="top:{doc.guides.y * s}px"></div>{/if}
       </div>
@@ -277,6 +352,8 @@
 
     {#if editor.tool === 'fixText' && !fixing}
       <p class="tip">Click a word, or drag across text to retype a phrase or several lines.</p>
+    {:else if editor.tool === 'erase'}
+      <p class="tip">Click a signature, image or drawing to remove it, or drag a box to erase an area.</p>
     {:else if editor.tool === 'addText'}
       <p class="tip">Click where the new text should go.</p>
     {/if}
@@ -299,6 +376,14 @@
   .overlay { position: absolute; inset: 0; }
   .tool-addText { cursor: text; }
   .tool-fixText { cursor: text; user-select: none; touch-action: none; }
+  .tool-erase { cursor: crosshair; user-select: none; touch-action: none; }
+  .target { position: absolute; pointer-events: none; border-radius: 4px; border: 1.5px dashed #ff3b30; background: rgba(255, 59, 48, 0.08); }
+  .target span { position: absolute; left: -1.5px; bottom: calc(100% + 4px); padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; white-space: nowrap; color: #fff; background: #ff3b30; box-shadow: var(--shadow-sm); }
+  .target.band { border-style: solid; }
+  .erased { position: absolute; border-radius: 3px; border: 1px dashed color-mix(in srgb, var(--text-3) 70%, transparent); }
+  .erased.selected { border-color: var(--accent); }
+  .restore { position: absolute; right: -1px; top: -22px; height: 20px; padding: 0 8px; border: 0; border-radius: 6px; font-size: 11px; font-weight: 600; color: var(--accent); background: var(--surface); box-shadow: var(--shadow-md); cursor: pointer; opacity: 0; transition: opacity 0.15s var(--ease); }
+  .erased:hover .restore, .erased.selected .restore { opacity: 1; }
   .hl { position: absolute; pointer-events: none; border-radius: 2px; background: color-mix(in srgb, var(--accent) 22%, transparent); mix-blend-mode: multiply; }
   .fixes { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
   .fixes.movable text { pointer-events: bounding-box; cursor: move; touch-action: none; }

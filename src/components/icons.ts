@@ -7,6 +7,7 @@ export const icons = {
   fixText: svg('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'),
   addText: svg('<path d="M5 6V4h12v2"/><path d="M11 4v15"/><path d="M8.5 19h5"/><path d="M19 14v6M16 17h6"/>'),
   sign: svg('<path d="M3 17c3-1 4.5-9 7-9 2 0-1 9 1.5 9 1.8 0 2.7-4 4.5-4 1.2 0 1.2 2 3 2"/><path d="M3 21h18"/>'),
+  erase: svg('<path d="M8.5 20H20"/><path d="M4.6 15.6l9.9-9.9a2 2 0 012.8 0l2.5 2.5a2 2 0 010 2.8L12 18.8a4 4 0 01-2.8 1.2H8.5l-3.9-3.9a.9.9 0 010-1.3z"/><path d="M9 11l5.5 5.5"/>'),
   undo: svg('<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/>'),
   redo: svg('<path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 000 11H13"/>'),
   back: svg('<path d="M15 18l-6-6 6-6"/>'),

@@ -3,6 +3,8 @@
   import { doc, closeDoc, showToast } from '../lib/doc.svelte'
   import { pdfClient } from '../lib/pdf/client'
   import { icons } from './icons'
+  import ThemeSwitch from './ThemeSwitch.svelte'
+  import Brand from './Brand.svelte'
 
   let { onSign }: { onSign: () => void } = $props()
   let exporting = $state(false)
@@ -12,6 +14,7 @@
     { id: 'fixText', label: 'Fix Text', key: 'F' },
     { id: 'addText', label: 'Add Text', key: 'T' },
     { id: 'sign', label: 'Sign', key: 'S' },
+    { id: 'erase', label: 'Remove', key: 'E' },
   ]
 
   function pick(t: Tool) {
@@ -50,6 +53,8 @@
 <header class="bar">
   <div class="left">
     <button class="icon-btn" onclick={back} title="Close PDF" aria-label="Close PDF">{@html icons.back}</button>
+    <span class="brand-slot"><Brand size="sm" /></span>
+    <span class="divider"></span>
     <span class="name" title={editor.fileName}>{editor.fileName}</span>
   </div>
 
@@ -68,6 +73,7 @@
   </div>
 
   <div class="right">
+    <span class="theme-slot"><ThemeSwitch /></span>
     <button class="icon-btn" onclick={undo} disabled={!canUndo()} title="Undo (Ctrl+Z)" aria-label="Undo">{@html icons.undo}</button>
     <button class="icon-btn" onclick={redo} disabled={!canRedo()} title="Redo (Ctrl+Shift+Z)" aria-label="Redo">{@html icons.redo}</button>
     <button
@@ -91,6 +97,9 @@
   .left, .right { display: flex; align-items: center; gap: 4px; min-width: 0; }
   .right { justify-content: flex-end; }
   .right .btn { margin-left: 8px; }
+  .brand-slot { display: inline-flex; margin: 0 4px 0 2px; }
+  .divider { width: 0.5px; height: 18px; background: var(--hairline-strong); margin: 0 8px; }
+  .theme-slot { margin-right: 8px; display: inline-flex; }
   .right .btn :global(svg) { width: 16px; height: 16px; }
   .name { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .segmented { display: flex; padding: 2px; border-radius: 10px; background: var(--fill); }
@@ -102,11 +111,12 @@
   .segmented button :global(svg) { width: 15px; height: 15px; }
   .segmented button.active { background: var(--surface); box-shadow: var(--shadow-sm), 0 0 0 0.5px var(--hairline); }
   .segmented button:disabled { opacity: 0.35; cursor: default; }
-  @media (max-width: 860px) { .segmented span { display: none; } .name { display: none; } }
+  @media (max-width: 1060px) { .segmented span { display: none; } }
+  @media (max-width: 860px) { .name, .divider { display: none; } }
   @media (max-width: 520px) {
     .bar { gap: 6px; padding: 0 6px; }
     .segmented button { padding: 0 9px; }
-    .right .icon-btn { display: none; }
+    .right .icon-btn, .theme-slot { display: none; }
     .right .btn { margin-left: 0; padding: 0 12px; font-size: 0; gap: 0; }
     .right .btn :global(svg) { width: 18px; height: 18px; }
   }

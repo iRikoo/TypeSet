@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 import { createDispatcher, transferablesOf, type Req } from './rpc'
-import { getWords, openPdf, renderPage } from './service'
+import { getRemovables, getSignatureFields, getWords, openPdf, renderPage } from './service'
 import { exportPdf } from './export'
 import { detectWarnings } from './warnings'
 
@@ -14,6 +14,8 @@ const dispatch = createDispatcher({
   },
   renderPage,
   getWords,
+  getRemovables,
+  getSignatureFields,
   exportPdf,
   async detectWarnings(bytes: Uint8Array) {
     // Stop at the first page with text: only an all-empty document counts as scanned.

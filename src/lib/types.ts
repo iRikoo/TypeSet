@@ -34,5 +34,12 @@ export type AddTextEdit = {
   size: number; color: RGB; font: FontKey
 }
 export type SignatureEdit = { id: string; type: 'signature'; page: number; rect: Rect; png: Uint8Array }
-export type Edit = FixTextEdit | AddTextEdit | SignatureEdit
+/**
+ * Remove things inside rect. Without `only`: everything (text, drawings, image pixels, annotations, signature
+ * fields). With `only`: just that kind, so clicking one item never takes nearby text with it.
+ */
+export type EraseOnly = 'image' | 'drawing' | 'annotation'
+export type EraseArea = { rect: Rect; only?: EraseOnly }
+export type EraseEdit = { id: string; type: 'erase'; page: number; rect: Rect; only?: EraseOnly }
+export type Edit = FixTextEdit | AddTextEdit | SignatureEdit | EraseEdit
 export type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never

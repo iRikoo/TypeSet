@@ -17,7 +17,7 @@
     let stale = false
     Promise.all(
       edits.map(async (e) => {
-        if (e.type === 'signature') return null
+        if (e.type === 'signature' || e.type === 'erase') return null
         const text = e.type === 'fixText' ? e.newText : e.text
         return (await canEncode(text, e.font)) ? null : e.id
       }),
@@ -41,7 +41,7 @@
   /** Nudge the selected item: 0.5 pt per press, 5 pt with Shift. */
   function nudge(id: string, [x, y]: [number, number], big: boolean) {
     const e = editor.edits.find((x) => x.id === id)
-    if (!e) return
+    if (!e || e.type === 'erase') return
     const d = big ? 5 : 0.5
     if (e.type === 'fixText') updateEdit(id, { textX: (e.textX ?? e.rect.x) + x * d, textY: (e.textY ?? e.baseline) + y * d })
     else updateEdit(id, { rect: { ...e.rect, x: e.rect.x + x * d, y: e.rect.y + y * d } })
@@ -63,6 +63,7 @@
     else if (k === 'f' && !doc.warnings.scanned) editor.tool = 'fixText'
     else if (k === 't') editor.tool = 'addText'
     else if (k === 's') signing = true
+    else if (k === 'e') editor.tool = 'erase'
     else if (e.key === 'ArrowRight' || e.key === 'PageDown') editor.page = Math.min(editor.page + 1, doc.pages.length - 1)
     else if (e.key === 'ArrowLeft' || e.key === 'PageUp') editor.page = Math.max(editor.page - 1, 0)
   }

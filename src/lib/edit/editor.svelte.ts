@@ -1,6 +1,6 @@
 import type { DistributiveOmit, Edit } from '../types'
 
-export type Tool = 'select' | 'fixText' | 'addText' | 'sign'
+export type Tool = 'select' | 'fixText' | 'addText' | 'sign' | 'erase'
 
 const HISTORY_CAP = 100
 

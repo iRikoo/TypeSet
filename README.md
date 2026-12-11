@@ -1,6 +1,6 @@
-# PDF Editor
+# TypeSet
 
-A browser-only PDF editor for the small fixes people actually need:
+TypeSet is a browser-only PDF editor for the small fixes people actually need:
 
 - **Fix Text**: click a misspelled word or wrong name and type the correction. The original glyphs are
   **removed from the file** with MuPDF redaction, not just hidden behind a white box, so search and
@@ -43,4 +43,6 @@ Pushing to `main` runs the tests, builds and deploys to GitHub Pages
 ## Licence
 
 AGPL-3.0-or-later, because this app uses [MuPDF.js](https://mupdf.com) (AGPL). See [LICENSE](LICENSE).
-If you host a modified version, you must offer its source code to your users.
+If you host a copy, you must offer its source code to your users: the deploy workflow sets
+`VITE_SOURCE_URL` to this repository, which shows a "Source code" link in the footer. Set it yourself if you
+host elsewhere.

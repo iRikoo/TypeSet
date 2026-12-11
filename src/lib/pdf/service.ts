@@ -1,6 +1,7 @@
 import type { PDFDocument as MuDoc, PDFPage as MuPage } from 'mupdf'
-import type { PageInfo, Rect, Word } from '../types'
+import type { EraseArea, PageInfo, Rect, Word } from '../types'
 import { loadMupdf } from './mupdf'
+import { findRemovables, type Removable } from './removables'
 import { redactPage, toRgb, type FixArea, type MuColor, type RestoredGlyph } from './redact'
 
 let current: MuDoc | null = null
@@ -76,15 +77,16 @@ export async function renderPage(
   index: number,
   scale: number,
   fixes: FixArea[] = [],
+  erases: EraseArea[] = [],
 ): Promise<{ width: number; height: number; rgba: Uint8ClampedArray; restored: RestoredGlyph[] }> {
   const mupdf = await loadMupdf()
   let scratch: MuDoc | null = null
   let restored: RestoredGlyph[] = []
   let page: MuPage
-  if (fixes.length && currentBytes) {
+  if ((fixes.length || erases.length) && currentBytes) {
     scratch = new mupdf.PDFDocument(currentBytes)
     page = scratch.loadPage(index)
-    restored = redactPage(mupdf, page, fixes)
+    restored = redactPage(mupdf, page, fixes, erases)
   } else {
     page = requireDoc().loadPage(index)
   }
@@ -173,6 +175,31 @@ export function extractWords(page: MuPage): Word[] {
   flush()
   st.destroy()
   return words
+}
+
+export async function getRemovables(index: number): Promise<Removable[]> {
+  const page = requireDoc().loadPage(index)
+  try {
+    return findRemovables(page)
+  } finally {
+    page.destroy()
+  }
+}
+
+/** Digital signature fields anywhere in the document, for the banner's "Remove signature" button. */
+export async function getSignatureFields(): Promise<{ page: number; rect: Rect }[]> {
+  const doc = requireDoc()
+  const out: { page: number; rect: Rect }[] = []
+  for (let i = 0; i < doc.countPages(); i++) {
+    const page = doc.loadPage(i)
+    for (const w of page.getWidgets()) {
+      if (w.getFieldType() !== 'signature') continue
+      const [x0, y0, x1, y1] = w.getBounds()
+      out.push({ page: i, rect: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } })
+    }
+    page.destroy()
+  }
+  return out
 }
 
 export async function getWords(index: number): Promise<Word[]> {

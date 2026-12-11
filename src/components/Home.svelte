@@ -3,7 +3,7 @@
   import { icons } from './icons'
   import ThemeSwitch from './ThemeSwitch.svelte'
   import Brand from './Brand.svelte'
-  import { SITE, CREDITS } from '../lib/site'
+  import { SITE } from '../lib/site'
   // Required by the AGPL (TypeSet uses MuPDF): visitors must be offered the source. Set at build time.
   const SOURCE_URL = import.meta.env.VITE_SOURCE_URL as string | undefined
 </script>
@@ -42,16 +42,11 @@
   </section>
 
   <footer>
-    <p class="privacy">{@html icons.lock} Your file never leaves your device. Everything happens in your browser.</p>
-    <p class="notice">Only edit documents you have the right to change.</p>
-    <div class="credits">
-      <p class="by">Made by {#if SITE.authorUrl}<a href={SITE.authorUrl} target="_blank" rel="noopener">{SITE.author}</a>{:else}<span>{SITE.author}</span>{/if}</p>
-      <p class="notice">
-        Credits:
-        {#each CREDITS as c, i}<a href={c.url} target="_blank" rel="noopener">{c.name}</a>{i < CREDITS.length - 1 ? ' · ' : ''}{/each}
-        {#if SOURCE_URL} · <a href={SOURCE_URL} target="_blank" rel="noopener">Source code</a>{/if}
-      </p>
-    </div>
+    <p>{SITE.name} — your files never leave your device. No sign-up required.</p>
+    <p>
+      © {new Date().getFullYear()} {#if SITE.authorUrl}<a href={SITE.authorUrl} target="_blank" rel="noopener">{SITE.author}</a>{:else}{SITE.author}{/if}
+      {#if SOURCE_URL}· <a href={SOURCE_URL} target="_blank" rel="noopener">Source code</a>{/if}
+    </p>
   </footer>
 </main>
 
@@ -86,16 +81,10 @@
   .f-icon { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
   .feature h3 { margin: 14px 0 4px; font-size: 17px; font-weight: 600; }
   .feature p { margin: 0; color: var(--text-2); font-size: 14px; }
-  footer { margin-top: auto; padding-top: 64px; text-align: center; }
-  .privacy { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; color: var(--text); }
-  .privacy :global(svg) { width: 15px; height: 15px; }
-  .notice { margin: 6px 0 0; font-size: 12px; color: var(--text-3); }
-  .credits { margin-top: 20px; padding-top: 16px; border-top: 0.5px solid var(--hairline); }
-  .by { margin: 0; font-size: 13px; color: var(--text-2); }
-  .by span, .by a { color: var(--text); font-weight: 600; text-decoration: none; }
-  .by a:hover { color: var(--accent); }
-  .notice a { color: inherit; text-decoration: none; }
-  .notice a:hover { color: var(--accent); text-decoration: underline; }
+  footer { margin-top: auto; padding-top: 80px; text-align: center; font-size: 13px; line-height: 1.6; color: var(--text-2); }
+  footer p { margin: 0; }
+  footer a { color: inherit; text-decoration: none; }
+  footer a:hover { color: var(--text); text-decoration: underline; }
   @media (max-width: 900px) { .features { grid-template-columns: repeat(2, 1fr); } }
   @media (max-width: 560px) { .features { grid-template-columns: 1fr; } .home { padding-top: 100px; } }
 </style>

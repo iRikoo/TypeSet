@@ -6,24 +6,56 @@
   import { SITE } from '../lib/site'
 
   /**
-   * Pop cards in one by one whenever they scroll into view (down or back up), and reset them once they
-   * leave, so the animation plays again next time.
+   * Pop cards in one by one, but only when the user scrolls down to them. Cards already fully on screen when
+   * the page opens just appear; scrolling back up shows cards without replaying the pop; once the user is back
+   * above the cards they reset, so the next scroll down pops them again.
    */
   function popIn(section: HTMLElement) {
+    let lastY = window.scrollY
+    let dir: 'down' | 'up' = 'down'
+    const onScroll = () => {
+      const y = window.scrollY
+      if (y !== lastY) dir = y > lastY ? 'down' : 'up'
+      lastY = y
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    let first = true
     const io = new IntersectionObserver((entries) => {
-      const entering = entries.filter((e) => e.isIntersecting).sort((a, b) =>
+      let n = 0
+      const sorted = [...entries].sort((a, b) =>
         a.boundingClientRect.top - b.boundingClientRect.top || a.boundingClientRect.left - b.boundingClientRect.left)
-      // Scrolling up, cards enter from the top: order the batch so the nearest edge pops first.
-      if (entering.length && entering[0].boundingClientRect.top < 0) entering.reverse()
-      entering.forEach((e, n) => {
+      for (const e of sorted) {
         const el = e.target as HTMLElement
-        el.style.setProperty('--d', n * 110 + 'ms')
-        el.classList.add('in')
-      })
-      for (const e of entries) if (!e.isIntersecting) (e.target as HTMLElement).classList.remove('in')
-    }, { threshold: 0.15 })
-    for (const card of section.children) io.observe(card)
-    return { destroy: () => io.disconnect() }
+        const shown = el.classList.contains('in')
+        if (first) {
+          if (e.intersectionRatio >= 0.9) el.classList.add('in', 'still') // on screen at load: no pop
+          continue
+        }
+        if (!e.isIntersecting) {
+          // Left through the bottom (user scrolled back up above it): reset so it pops next time.
+          if (e.boundingClientRect.top >= window.innerHeight) el.classList.remove('in', 'still')
+          continue
+        }
+        if (shown || e.intersectionRatio < 0.25) continue
+        if (dir === 'down') {
+          el.classList.remove('still')
+          el.style.setProperty('--d', n++ * 140 + 'ms')
+          el.classList.add('in')
+        } else el.classList.add('in', 'still')
+      }
+      first = false
+    }, { threshold: [0, 0.25, 0.9] })
+    // Wait until the splash screen has gone, or a pop could play hidden behind it.
+    const start = () => { for (const card of section.children) io.observe(card) }
+    if (document.getElementById('splash')) window.addEventListener('splashdone', start, { once: true })
+    else start()
+    return {
+      destroy: () => {
+        io.disconnect()
+        window.removeEventListener('scroll', onScroll)
+        window.removeEventListener('splashdone', start)
+      },
+    }
   }
   // Required by the AGPL (TypeSet uses MuPDF): visitors must be offered the source. Set at build time.
   const SOURCE_URL = import.meta.env.VITE_SOURCE_URL as string | undefined
@@ -100,13 +132,16 @@
   .features { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; width: 100%; margin-top: 40px; }
   .feature {
     position: relative; overflow: hidden; padding: 28px; border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-sm);
-    opacity: 0; transform: translateY(28px) scale(0.9);
+    opacity: 0; transform: translateY(48px) scale(0.82);
     transition: transform 0.3s var(--ease), box-shadow 0.3s var(--ease);
   }
-  .feature:global(.in) { opacity: 1; transform: none; animation: pop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) var(--d, 0ms) backwards; }
+  .feature:global(.in) { opacity: 1; transform: none; animation: pop 0.75s cubic-bezier(0.34, 1.56, 0.64, 1) var(--d, 0ms) backwards; }
+  .feature:global(.in.still), .feature:global(.in.still) .f-icon { animation: none; }
+  .feature:global(.in) .f-icon { animation: icon-pop 0.6s cubic-bezier(0.34, 1.8, 0.64, 1) calc(var(--d, 0ms) + 280ms) backwards; }
+  @keyframes icon-pop { from { transform: scale(0.3) rotate(-25deg); opacity: 0; } }
   @keyframes pop {
-    from { opacity: 0; transform: translateY(28px) scale(0.9); }
-    60% { opacity: 1; }
+    from { opacity: 0; transform: translateY(48px) scale(0.82); }
+    45% { opacity: 1; }
     to { opacity: 1; transform: none; }
   }
   .feature::after {
@@ -122,6 +157,7 @@
   }
   .feature:global(.in):active { transform: scale(0.98); transition-duration: 0.15s; }
   @media (prefers-reduced-motion: reduce) {
+    .feature:global(.in) .f-icon { animation: none; }
     .feature, .feature:global(.in) { opacity: 1; transform: none; animation: none; transition: box-shadow 0.3s var(--ease); }
     .feature::after { display: none; }
   }

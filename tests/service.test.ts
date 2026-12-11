@@ -37,6 +37,7 @@ describe('MuPDF service', () => {
     expect(jonh.rect.h).toBeGreaterThan(8)
     expect(jonh.rect.h).toBeLessThan(16)
     expect(jonh.baseline).toBeCloseTo(842 - 770, 0)
+    expect(jonh.color).toBeUndefined() // black text carries no colour
   })
 
   it('renders a page to RGBA', async () => {

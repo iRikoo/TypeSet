@@ -1,7 +1,7 @@
 import type { PDFDocument as MuDoc, PDFPage as MuPage } from 'mupdf'
 import type { PageInfo, Rect, Word } from '../types'
 import { loadMupdf } from './mupdf'
-import { redactPage, type FixArea, type RestoredGlyph } from './redact'
+import { redactPage, toRgb, type FixArea, type MuColor, type RestoredGlyph } from './redact'
 
 let current: MuDoc | null = null
 let currentBytes: Uint8Array | null = null
@@ -123,6 +123,7 @@ export function extractWords(page: MuPage): Word[] {
   let fontName = ''
   let size = 0
   let vertical = false
+  let color: [number, number, number] = [0, 0, 0]
   const flush = () => {
     if (text && box) {
       // Font quads include the full ascender/descender (~1.4× size). Trim to the glyph band
@@ -135,7 +136,10 @@ export function extractWords(page: MuPage): Word[] {
         const bottom = Math.min(box[3], baseline + size * 0.24)
         rect = { x: box[0], y: top, w: box[2] - box[0], h: Math.max(bottom - top, 1) }
       }
-      words.push(vertical ? { text, rect, baseline, fontName, size, vertical } : { text, rect, baseline, fontName, size })
+      const w: Word = { text, rect, baseline, fontName, size }
+      if (vertical) w.vertical = true
+      if (color.some((c) => c > 0.02)) w.color = color
+      words.push(w)
     }
     text = ''
     box = null
@@ -146,7 +150,7 @@ export function extractWords(page: MuPage): Word[] {
       flush()
       vertical = Math.abs(dir[1]) > Math.abs(dir[0])
     },
-    onChar(c, origin, font, sz, quad) {
+    onChar(c, origin, font, sz, quad, col) {
       if (/\s/.test(c)) return flush()
       // Underscore runs are form blanks: keep them apart from a name typed on them.
       if (text && (c === '_') !== text.endsWith('_')) flush()
@@ -158,6 +162,7 @@ export function extractWords(page: MuPage): Word[] {
         baseline = origin[1]
         fontName = font.getName()
         size = sz
+        color = toRgb(col as MuColor)
       } else {
         box = [Math.min(box[0], q[0]), Math.min(box[1], q[1]), Math.max(box[2], q[2]), Math.max(box[3], q[3])]
       }

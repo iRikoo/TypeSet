@@ -88,13 +88,45 @@ describe('exportPdf', () => {
 
   it('draws a moved replacement in the chosen font at its new position', async () => {
     const src = await makeFixture()
-    const fix = { ...(await fixEdit(src, 'Jonh', 'John')), font: 'TimesRomanBoldItalic' as const, textX: 300, baseline: 400 }
+    const fix = { ...(await fixEdit(src, 'Jonh', 'John')), font: 'TimesRomanBoldItalic' as const, textX: 300, textY: 400 }
     const words = await wordsOf(await exportPdf(src, [fix as Edit]))
     const john = words.find((w) => w.text === 'John')!
     expect(Math.abs(john.rect.x - 300)).toBeLessThanOrEqual(1)
     expect(Math.abs(john.baseline - 400)).toBeLessThanOrEqual(1)
     expect(john.fontName).toMatch(/Times.*Bold.*Italic/i)
     expect(words.map((w) => w.text)).not.toContain('Jonh')
+  })
+
+  it('retypes a whole phrase selected across words', async () => {
+    const { selectWords, toSelLines } = await import('../src/lib/edit/selection')
+    const src = await makeFixture()
+    const words = await wordsOf(src)
+    const jonh = words.find((w) => w.text === 'Jonh')!
+    const smith = words.find((w) => w.text === 'Smith')!
+    const [line] = toSelLines(selectWords(words, { x: jonh.rect.x + 1, y: jonh.baseline - 3 }, { x: smith.rect.x + smith.rect.w - 1, y: smith.baseline - 3 }), [])
+    expect(line.text).toBe('Jonh Smith')
+    const fix: Edit = { id: 'p', type: 'fixText', page: 0, rect: line.rect, baseline: line.baseline, newText: 'Jonathan Smithers',
+                        size: 12, originalSize: line.size, color: line.color, font: 'Helvetica' }
+    const texts = (await wordsOf(await exportPdf(src, [fix]))).map((w) => w.text)
+    expect(texts).toEqual(expect.arrayContaining(['Name:', 'Jonathan', 'Smithers', 'Date:', '2026-12-11']))
+    expect(texts).not.toContain('Jonh')
+    expect(texts).not.toContain('Smith')
+  })
+
+  it('retypes several lines from one selection, leaving other text alone', async () => {
+    const { selectWords, toSelLines } = await import('../src/lib/edit/selection')
+    const src = await makeFixture({ lines: ['Name: Jonh Smith', 'Address: 12 Main St', 'Date: 2026-12-11'] })
+    const words = await wordsOf(src)
+    const jonh = words.find((w) => w.text === 'Jonh')!
+    const st = words.find((w) => w.text === 'St')!
+    const lines = toSelLines(selectWords(words, { x: jonh.rect.x + 1, y: jonh.baseline - 3 }, { x: st.rect.x + st.rect.w, y: st.baseline - 3 }), [])
+    expect(lines.map((l) => l.text)).toEqual(['Jonh Smith', 'Address: 12 Main St'])
+    const edits: Edit[] = lines.map((l, i) => ({ id: 'm' + i, type: 'fixText', page: 0, rect: l.rect, baseline: l.baseline,
+      newText: ['John Smith', 'Address: 14 Oak Ave'][i], size: 12, originalSize: l.size, color: l.color, font: 'Helvetica' }))
+    const texts = (await wordsOf(await exportPdf(src, edits))).map((w) => w.text)
+    expect(texts).toEqual(expect.arrayContaining(['Name:', 'John', 'Smith', '14', 'Oak', 'Ave', 'Date:']))
+    expect(texts).not.toContain('Jonh')
+    expect(texts).not.toContain('Main')
   })
 
   it('embeds a signature image', async () => {

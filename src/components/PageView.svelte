@@ -1,13 +1,15 @@
 <script lang="ts">
   import type { FixTextEdit, Word } from '../lib/types'
-  import { editor, addEdit, updateEdit } from '../lib/edit/editor.svelte'
+  import { editor, addEdit, updateEdit, replaceEdits } from '../lib/edit/editor.svelte'
+  import { selectWords, toSelLines, type SelLine } from '../lib/edit/selection'
+  import type { FixResult } from './FixTextInput.svelte'
+  import type { DistributiveOmit, Edit } from '../lib/types'
   import { doc, wordsFor, showToast } from '../lib/doc.svelte'
   import { pdfClient } from '../lib/pdf/client'
   import { screenToPage } from '../lib/pdf/coords'
   import { pickFallbackFont } from '../lib/pdf/fonts'
   import { hitTestWord } from '../lib/edit/hitTest'
   import type { FixArea, RestoredGlyph } from '../lib/pdf/redact'
-  import { OVERLAP_WARNING } from '../lib/edit/fit'
   import { rgbCss, startDrag } from '../lib/edit/drag'
   import { cssFont } from '../lib/fontStyle'
   import { snapTargets, snapText } from '../lib/edit/snap'
@@ -25,11 +27,15 @@
   let fixDrag = $state<null | { id: string; dx: number; dy: number }>(null)
   const fixBoxes = $state<Record<string, DOMRect>>({})
   let hovered = $state<Word | null>(null)
-  let fixing = $state<null | { word: Word; existing?: FixTextEdit }>(null)
+  let fixing = $state<SelLine[] | null>(null)
+  let selecting = $state<null | { start: { x: number; y: number }; end: { x: number; y: number }; moved: boolean }>(null)
+  const selection = $derived(selecting?.moved ? selectWords(words, selecting.start, selecting.end) : [])
+  const highlights = $derived(selecting ? selection.flat().map((w) => w.rect) : fixing ? fixing.map((l) => l.rect) : [])
 
   const page = $derived(doc.pages[editor.page])
   const s = $derived(page && containerWidth ? Math.min(Math.max((containerWidth - 100) / page.width, 0.3), 1.6) : 1)
   const pageEdits = $derived(editor.edits.filter((e) => e.page === editor.page))
+  const pageFixes = $derived(pageEdits.filter((e): e is FixTextEdit => e.type === 'fixText'))
   // Only what changes the rendered pixels: moving or retyping a replacement doesn't trigger a re-render.
   const fixAreas = $derived(
     pageEdits.flatMap((e): FixArea[] => (e.type === 'fixText' ? [{ rect: e.rect, baseline: e.baseline, size: e.size, originalSize: e.originalSize }] : [])),
@@ -88,10 +94,49 @@
     )
   }
 
-  function onMove(e: PointerEvent) {
-    if (editor.tool !== 'fixText' || fixing) return
+  const overlaps = (a: { x: number; y: number; w: number; h: number }, b: typeof a) =>
+    a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
+
+  /** Open the editor on an earlier fix, showing its current text. */
+  function openFix(fix: FixTextEdit) {
+    const under = words.filter((w) => overlaps(w.rect, fix.rect))
+    if (under.length) fixing = toSelLines([under], pageFixes)
+  }
+
+  // Fix Text: click a word, or drag across text (a phrase, or several lines) to retype it all at once.
+  function onDown(e: PointerEvent) {
+    if (editor.tool !== 'fixText' || e.button !== 0) return
+    if (fixing) return void (fixing = null)
     const p = toPage(e)
+    selecting = { start: p, end: p, moved: false }
+    hovered = null
+    ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+  }
+
+  function onMove(e: PointerEvent) {
+    const p = toPage(e)
+    if (selecting) {
+      const moved = selecting.moved || Math.hypot(p.x - selecting.start.x, p.y - selecting.start.y) * s > 4
+      selecting = { ...selecting, end: p, moved }
+      return
+    }
+    if (editor.tool !== 'fixText' || fixing) return
     hovered = hitTestWord(words, p.x, p.y)
+  }
+
+  function onUp() {
+    const sel = selecting
+    if (!sel) return
+    selecting = null
+    if (!sel.moved) {
+      const existing = existingFixAt(sel.start.x, sel.start.y)
+      if (existing) return openFix(existing)
+      const w = hitTestWord(words, sel.start.x, sel.start.y)
+      if (w) fixing = toSelLines([[w]], pageFixes)
+      return
+    }
+    const picked = selectWords(words, sel.start, sel.end)
+    if (picked.length) fixing = toSelLines(picked, pageFixes)
   }
 
   function onClick(e: MouseEvent) {
@@ -103,44 +148,41 @@
         text: 'Text', size, color: [0, 0, 0], font: doc.textFont,
       })
       editor.tool = 'select'
-    } else if (editor.tool === 'fixText') {
-      if (fixing) return void (fixing = null)
-      const existing = existingFixAt(p.x, p.y)
-      const word = hitTestWord(words, p.x, p.y)
-      if (existing) {
-        fixing = { existing, word: { text: existing.newText, rect: existing.rect, baseline: existing.baseline, fontName: '', size: existing.size } }
-      } else if (word) {
-        fixing = { word }
-      }
-    } else {
+    } else if (editor.tool === 'select') {
       editor.selectedId = null
     }
   }
 
-  function applyFix(text: string, size: number, overflow: boolean, font: FontKey) {
-    if (!fixing) return
-    const { word, existing } = fixing
+  function applyFix(results: FixResult[], font: FontKey, offset: { dx: number; dy: number }) {
+    const lines = fixing
     fixing = null
-    if (overflow) showToast(OVERLAP_WARNING, 'warn')
-    if (existing) {
-      updateEdit(existing.id, { newText: text, size, font })
-      return
-    }
-    addEdit({
-      type: 'fixText', page: editor.page, rect: word.rect, baseline: word.baseline, newText: text,
-      size, originalSize: word.size, color: [0, 0, 0], font,
+    if (!lines) return
+    const moved = Math.abs(offset.dx) > 0.01 || Math.abs(offset.dy) > 0.01
+    const removes = new Set<string>()
+    const adds: DistributiveOmit<Edit, 'id'>[] = []
+    lines.forEach((l, i) => {
+      const r = results[i]
+      if (!l.replaces.length && !moved && r.text === l.text && font === pickFallbackFont(l.fontName)) return // untouched line
+      l.replaces.forEach((id) => removes.add(id))
+      adds.push({
+        type: 'fixText', page: editor.page, rect: l.rect, baseline: l.baseline, newText: r.text,
+        size: r.size, originalSize: l.size, color: l.color, font,
+        ...(moved ? { textX: l.rect.x + offset.dx, textY: l.baseline + offset.dy } : {}),
+      })
     })
+    if (!adds.length) return
+    const ids = replaceEdits([...removes], adds) // one undo step for the whole selection
+    editor.selectedId = ids[0]
   }
-
-  const fixFont = (f: { word: Word; existing?: FixTextEdit }) => f.existing?.font ?? pickFallbackFont(f.word.fontName)
-  const fixSize = (f: { word: Word; existing?: FixTextEdit }) => f.existing?.originalSize ?? f.existing?.size ?? f.word.size
 
   /** Move a Fix Text replacement (not its redaction patch), snapping to the page's lines. Hold Alt to place freely. */
   function dragFix(ev: PointerEvent, e: FixTextEdit) {
-    if (editor.tool !== 'select') return
+    if (editor.tool !== 'select' && editor.tool !== 'fixText') return
+    if (fixing) fixing = null
     editor.selectedId = e.id
     const targets = snapTargets(pageWords, editor.edits, e.id)
     const x0 = e.textX ?? e.rect.x
+    const y0 = e.textY ?? e.baseline
     let moved = false
     startDrag(
       ev,
@@ -148,16 +190,17 @@
         if (!moved && Math.hypot(dx, dy) < 3) return
         moved = true
         const r = pe.altKey
-          ? { x: x0 + dx / s, baseline: e.baseline + dy / s, guideX: null, guideY: null }
-          : snapText(x0 + dx / s, e.baseline + dy / s, targets, 5 / s)
-        fixDrag = { id: e.id, dx: r.x - x0, dy: r.baseline - e.baseline }
+          ? { x: x0 + dx / s, baseline: y0 + dy / s, guideX: null, guideY: null }
+          : snapText(x0 + dx / s, y0 + dy / s, targets, 5 / s)
+        fixDrag = { id: e.id, dx: r.x - x0, dy: r.baseline - y0 }
         doc.guides = { x: r.guideX, y: r.guideY }
       },
       () => {
         doc.guides = { x: null, y: null }
         const d = fixDrag
         fixDrag = null
-        if (moved && d) updateEdit(e.id, { textX: x0 + d.dx, baseline: e.baseline + d.dy })
+        if (moved && d) updateEdit(e.id, { textX: x0 + d.dx, textY: y0 + d.dy })
+        else if (!moved && editor.tool === 'fixText') openFix(e) // a tap in Fix Text edits it
       },
     )
   }
@@ -178,11 +221,13 @@
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
       <div
         class="overlay tool-{editor.tool}"
+        onpointerdown={onDown}
         onpointermove={onMove}
+        onpointerup={onUp}
         onpointerleave={() => (hovered = null)}
         onclick={onClick}
       >
-        <svg class="fixes" class:movable={editor.tool === 'select'} width={page.width * s} height={page.height * s}>
+        <svg class="fixes" class:movable={editor.tool === 'select' || editor.tool === 'fixText'} width={page.width * s} height={page.height * s}>
           {#each restored as g}
             {@const gf = cssFont(pickFallbackFont(g.fontName))}
             <text x={g.x * s} y={g.y * s} font-size={g.size * s} font-family={gf.family} fill={rgbCss(g.color)}>_</text>
@@ -197,18 +242,22 @@
               {/if}
               <!-- svelte-ignore a11y_no_static_element_interactions -->
               <text
-                use:measure={e.id + e.newText + e.font + e.size + s + (e.textX ?? '') + e.baseline}
-                x={((e.textX ?? e.rect.x) + off.dx) * s} y={(e.baseline + off.dy) * s}
+                use:measure={e.id + e.newText + e.font + e.size + s + (e.textX ?? '') + (e.textY ?? e.baseline)}
+                x={((e.textX ?? e.rect.x) + off.dx) * s} y={((e.textY ?? e.baseline) + off.dy) * s}
                 font-size={e.size * s} font-family={f.family} font-weight={f.weight} font-style={f.style}
                 fill={rgbCss(e.color)} xml:space="preserve"
                 onpointerdown={(ev) => dragFix(ev, e)}
-                onclick={(ev) => editor.tool === 'select' && ev.stopPropagation()}
-              ><title>Drag to move · Delete to remove</title>{e.newText}</text>
+                onclick={(ev) => ev.stopPropagation()}
+              ><title>Drag to move · {editor.tool === 'fixText' ? 'click to edit' : 'Delete to remove'}</title>{e.newText}</text>
             {/if}
           {/each}
         </svg>
 
-        {#if hovered && !fixing}
+        {#each highlights as r}
+          <div class="hl" style="left:{r.x * s - 1}px; top:{r.y * s - 1}px; width:{r.w * s + 2}px; height:{r.h * s + 2}px"></div>
+        {/each}
+
+        {#if hovered && !fixing && !selecting}
           <div class="hover" style="left:{hovered.rect.x * s - 2}px; top:{hovered.rect.y * s - 2}px; width:{hovered.rect.w * s + 4}px; height:{hovered.rect.h * s + 4}px"></div>
         {/if}
 
@@ -222,19 +271,12 @@
       </div>
 
       {#if fixing}
-        <FixTextInput
-          rect={fixing.word.rect} {s}
-          initial={fixing.word.text}
-          font={fixFont(fixing)}
-          size={fixSize(fixing)}
-          onconfirm={applyFix}
-          oncancel={() => (fixing = null)}
-        />
+        <FixTextInput lines={fixing} {s} words={pageWords} edits={editor.edits} onconfirm={applyFix} oncancel={() => (fixing = null)} />
       {/if}
     </div>
 
     {#if editor.tool === 'fixText' && !fixing}
-      <p class="tip">Click a word to correct it.</p>
+      <p class="tip">Click a word, or drag across text to retype a phrase or several lines.</p>
     {:else if editor.tool === 'addText'}
       <p class="tip">Click where the new text should go.</p>
     {/if}
@@ -256,7 +298,8 @@
   canvas.dim { opacity: 0.6; }
   .overlay { position: absolute; inset: 0; }
   .tool-addText { cursor: text; }
-  .tool-fixText { cursor: pointer; }
+  .tool-fixText { cursor: text; user-select: none; touch-action: none; }
+  .hl { position: absolute; pointer-events: none; border-radius: 2px; background: color-mix(in srgb, var(--accent) 22%, transparent); mix-blend-mode: multiply; }
   .fixes { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
   .fixes.movable text { pointer-events: bounding-box; cursor: move; touch-action: none; }
   .fixes .sel { fill: none; stroke: var(--accent); stroke-width: 1.5; }

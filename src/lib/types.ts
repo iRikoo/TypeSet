@@ -18,13 +18,14 @@ export type PageInfo = {
 }
 
 /** vertical: the text runs sideways on the displayed page (Fix Text supports horizontal text only). */
-export type Word = { text: string; rect: Rect; baseline: number; fontName: string; size: number; vertical?: boolean }
+export type Word = { text: string; rect: Rect; baseline: number; fontName: string; size: number; vertical?: boolean; color?: RGB }
 
 export type FixTextEdit = {
   id: string; type: 'fixText'; page: number; rect: Rect; baseline: number
   newText: string; size: number; color: RGB; font: FontKey
-  /** Where the replacement starts if moved off the original word (defaults to rect.x). */
+  /** Where the replacement is drawn if moved off the original word (defaults to rect.x / baseline). */
   textX?: number
+  textY?: number
   /** The original word's font size, so a later re-edit can refit from it. */
   originalSize?: number
 }

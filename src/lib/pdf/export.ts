@@ -76,7 +76,7 @@ export async function exportPdf(original: Uint8Array, edits: Edit[]): Promise<Ui
       const f = await font(e.font)
       encodeCheck(f, e.newText)
       // No cover-up box: redaction already removed the old glyphs, and a box would hide lines and shading under them.
-      const at = pagePointToPdfLib(e.textX ?? e.rect.x, e.baseline, info)
+      const at = pagePointToPdfLib(e.textX ?? e.rect.x, e.textY ?? e.baseline, info)
       page.drawText(e.newText, { x: at.x, y: at.y, size: e.size, font: f, color: rgb(...e.color), rotate })
     } else if (e.type === 'addText') {
       const f = await font(e.font)

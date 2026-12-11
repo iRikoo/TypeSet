@@ -43,7 +43,7 @@
     const e = editor.edits.find((x) => x.id === id)
     if (!e) return
     const d = big ? 5 : 0.5
-    if (e.type === 'fixText') updateEdit(id, { textX: (e.textX ?? e.rect.x) + x * d, baseline: e.baseline + y * d })
+    if (e.type === 'fixText') updateEdit(id, { textX: (e.textX ?? e.rect.x) + x * d, textY: (e.textY ?? e.baseline) + y * d })
     else updateEdit(id, { rect: { ...e.rect, x: e.rect.x + x * d, y: e.rect.y + y * d } })
   }
 

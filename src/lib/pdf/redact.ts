@@ -19,9 +19,9 @@ export type RestoredGlyph = { x: number; y: number; size: number; fontName: stri
 
 type MuPDF = typeof import('mupdf')
 type MuPage = import('mupdf').PDFPage
-type MuColor = [number] | [number, number, number] | [number, number, number, number]
+export type MuColor = [number] | [number, number, number] | [number, number, number, number]
 
-function toRgb(c: MuColor): [number, number, number] {
+export function toRgb(c: MuColor): [number, number, number] {
   if (c.length === 1) return [c[0], c[0], c[0]]
   if (c.length === 3) return [c[0], c[1], c[2]]
   const [C, M, Y, K] = c

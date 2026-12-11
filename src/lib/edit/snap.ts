@@ -27,7 +27,7 @@ export function snapTargets(words: Word[], edits: Edit[], excludeId: string): Sn
       baselines.add(r(e.rect.y + e.size * ADD_TEXT_BASELINE))
     } else if (e.type === 'fixText') {
       xs.add(r(e.textX ?? e.rect.x))
-      baselines.add(r(e.baseline))
+      baselines.add(r(e.textY ?? e.baseline))
     }
   }
   return { xs: [...xs], baselines: [...baselines] }

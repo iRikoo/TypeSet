@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
-  addEdit, canRedo, canUndo, editor, redo, removeEdit, resetEditor, undo, updateEdit,
+  addEdit, replaceEdits, canRedo, canUndo, editor, redo, removeEdit, resetEditor, undo, updateEdit,
 } from '../src/lib/edit/editor.svelte'
 
 const text = () => ({
@@ -40,6 +40,14 @@ describe('editor store', () => {
     for (let i = 0; i < 101; i++) addEdit(text())
     for (let i = 0; i < 101; i++) undo()
     expect(editor.edits).toHaveLength(1)
+  })
+
+  it('replaces edits in one undo step', () => {
+    const a = addEdit(text())
+    const ids = replaceEdits([a], [text(), text()])
+    expect(editor.edits.map((e) => e.id)).toEqual(ids)
+    undo()
+    expect(editor.edits.map((e) => e.id)).toEqual([a])
   })
 
   it('reset empties edits and history', () => {

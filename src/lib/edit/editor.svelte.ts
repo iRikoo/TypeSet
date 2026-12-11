@@ -35,6 +35,15 @@ export function addEdit(e: DistributiveOmit<Edit, 'id'>): string {
   return id
 }
 
+/** Remove and add edits as one undo step (e.g. retyping a multi-line selection). Returns the new ids. */
+export function replaceEdits(removeIds: string[], add: DistributiveOmit<Edit, 'id'>[]): string[] {
+  const ids = add.map(() => newId())
+  const drop = new Set(removeIds)
+  commit([...snapshot().filter((e) => !drop.has(e.id)), ...add.map((e, i) => ({ ...e, id: ids[i] }) as Edit)])
+  if (editor.selectedId && drop.has(editor.selectedId)) editor.selectedId = null
+  return ids
+}
+
 export function updateEdit(id: string, patch: Partial<Edit>): void {
   commit(snapshot().map((e) => (e.id === id ? ({ ...e, ...patch, id } as Edit) : e)))
 }

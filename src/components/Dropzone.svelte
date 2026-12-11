@@ -74,20 +74,21 @@
   @keyframes pop { from { transform: scale(0.85); opacity: 0; } }
   .drop {
     display: flex; flex-direction: column; align-items: center; gap: 6px;
-    padding: 56px 32px 40px; border-radius: 28px; cursor: pointer;
+    padding: 88px 40px 64px; border-radius: 28px; min-height: 420px; justify-content: center; cursor: pointer;
     background: var(--surface); box-shadow: var(--shadow-md);
     outline: 2px dashed transparent; outline-offset: -14px;
     transition: transform 0.3s var(--ease), box-shadow 0.3s var(--ease), outline-color 0.2s var(--ease);
   }
   .drop:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
   .dragging { outline-color: var(--accent); transform: scale(1.01); }
-  .doc-icon { color: var(--accent); margin-bottom: 10px; transform: scale(2.4); height: 44px; display: grid; place-items: center; }
-  .title { margin: 0; font-size: 21px; font-weight: 600; letter-spacing: -0.02em; }
-  .sub { margin: 0 0 6px; color: var(--text-3); font-size: 14px; }
-  .limit { margin: 16px 0 0; color: var(--text-3); font-size: 12px; }
+  .doc-icon { color: var(--accent); margin-bottom: 18px; transform: scale(2.9); height: 52px; display: grid; place-items: center; }
+  .title { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em; }
+  .sub { margin: 2px 0 10px; color: var(--text-3); font-size: 15px; }
+  .limit { margin: 20px 0 0; color: var(--text-3); font-size: 13px; }
   .error {
     margin: 16px auto 0; max-width: 460px; padding: 12px 16px; border-radius: 12px;
     background: color-mix(in srgb, var(--danger) 10%, var(--surface)); color: var(--danger);
     font-size: 14px; text-align: center;
   }
+  @media (max-width: 560px) { .drop { min-height: 320px; padding: 56px 24px 44px; } .title { font-size: 22px; } }
 </style>

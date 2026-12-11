@@ -11,5 +11,5 @@
   .word { font-size: 17px; font-weight: 600; letter-spacing: -0.02em; }
   .word b { font-weight: inherit; color: inherit; }
   .sm .word { font-size: 14px; }
-  .lg .word { font-size: 22px; font-weight: 700; letter-spacing: -0.025em; }
+  .lg .word { font-size: 24px; font-weight: 700; letter-spacing: -0.025em; }
 </style>

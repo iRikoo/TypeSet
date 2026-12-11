@@ -42,12 +42,12 @@ npm run build      # production build in dist/
 node samples/make-sample.mjs   # writes samples/sample.pdf, a 3-page test document
 ```
 
-Pushing to `main` runs the tests, builds and deploys to GitHub Pages
+Pushing to `main` runs the tests, builds and deploys to GitHub Pages. The site also deploys as-is on Vercel
+(framework preset: Vite, output: `dist`)
 (`.github/workflows/deploy.yml`). Enable Pages with "GitHub Actions" as the source in the repo settings.
 
 ## Licence
 
 AGPL-3.0-or-later, because this app uses [MuPDF.js](https://mupdf.com) (AGPL). See [LICENSE](LICENSE).
-If you host a copy, you must offer its source code to your users: the deploy workflow sets
-`VITE_SOURCE_URL` to this repository, which shows a "Source code" link in the footer. Set it yourself if you
-host elsewhere.
+If you host a copy, you must offer its source code to your users. The footer links to the repository set in
+`src/lib/site.ts` (`sourceUrl`); point it at your fork if you host a modified version.

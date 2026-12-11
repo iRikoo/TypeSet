@@ -74,7 +74,7 @@
     }
   }
   // Required by the AGPL (TypeSet uses MuPDF): visitors must be offered the source. Set at build time.
-  const SOURCE_URL = import.meta.env.VITE_SOURCE_URL as string | undefined
+  const SOURCE_URL = (import.meta.env.VITE_SOURCE_URL as string | undefined) || SITE.sourceUrl
 </script>
 
 <header class="top"><div class="top-inner"><Brand size="lg" /><ThemeSwitch size="lg" /></div></header>

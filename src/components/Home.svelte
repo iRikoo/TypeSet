@@ -22,6 +22,7 @@
     let first = true
     const io = new IntersectionObserver((entries) => {
       let n = 0
+      const leaving: HTMLElement[] = []
       const sorted = [...entries].sort((a, b) =>
         a.boundingClientRect.top - b.boundingClientRect.top || a.boundingClientRect.left - b.boundingClientRect.left)
       for (const e of sorted) {
@@ -31,20 +32,35 @@
           if (e.intersectionRatio >= 0.9) el.classList.add('in', 'still') // on screen at load: no pop
           continue
         }
-        if (!e.isIntersecting) {
-          // Left through the bottom (user scrolled back up above it): reset so it pops next time.
-          if (e.boundingClientRect.top >= window.innerHeight) el.classList.remove('in', 'still')
+        const belowMiddle = e.boundingClientRect.top > window.innerHeight / 2
+        if (dir === 'up' && shown && belowMiddle && e.intersectionRatio < 0.9) {
+          // Scrolling up and the card is sliding off the bottom: sink it away, last card first.
+          leaving.unshift(el)
           continue
         }
-        if (shown || e.intersectionRatio < 0.25) continue
-        if (dir === 'down') {
-          el.classList.remove('still')
+        if (!e.isIntersecting) {
+          if (e.boundingClientRect.top >= window.innerHeight) el.classList.remove('in', 'still', 'out')
+          continue
+        }
+        if (e.intersectionRatio < 0.25) continue
+        if (dir === 'down' && (!shown || el.classList.contains('out'))) {
+          el.classList.remove('still', 'out')
           el.style.setProperty('--d', n++ * 140 + 'ms')
           el.classList.add('in')
-        } else el.classList.add('in', 'still')
+        } else if (!shown) el.classList.add('in', 'still')
       }
+      leaving.forEach((el, i) => {
+        el.style.setProperty('--d', i * 90 + 'ms')
+        el.classList.remove('still')
+        el.classList.add('out')
+        el.addEventListener('animationend', function done(ev) {
+          if (ev.target !== el) return
+          el.removeEventListener('animationend', done)
+          if (el.classList.contains('out')) el.classList.remove('in', 'out')
+        })
+      })
       first = false
-    }, { threshold: [0, 0.25, 0.9] })
+    }, { threshold: [0, 0.25, 0.5, 0.9] })
     // Wait until the splash screen has gone, or a pop could play hidden behind it.
     const start = () => { for (const card of section.children) io.observe(card) }
     if (document.getElementById('splash')) window.addEventListener('splashdone', start, { once: true })
@@ -137,6 +153,9 @@
   }
   .feature:global(.in) { opacity: 1; transform: none; animation: pop 0.75s cubic-bezier(0.34, 1.56, 0.64, 1) var(--d, 0ms) backwards; }
   .feature:global(.in.still), .feature:global(.in.still) .f-icon { animation: none; }
+  .feature:global(.in.out) { animation: sink 0.45s cubic-bezier(0.5, 0, 0.75, 0) var(--d, 0ms) forwards; }
+  .feature:global(.in.out) .f-icon { animation: none; }
+  @keyframes sink { to { opacity: 0; transform: translateY(48px) scale(0.82); } }
   .feature:global(.in) .f-icon { animation: icon-pop 0.6s cubic-bezier(0.34, 1.8, 0.64, 1) calc(var(--d, 0ms) + 280ms) backwards; }
   @keyframes icon-pop { from { transform: scale(0.3) rotate(-25deg); opacity: 0; } }
   @keyframes pop {
@@ -157,7 +176,7 @@
   }
   .feature:global(.in):active { transform: scale(0.98); transition-duration: 0.15s; }
   @media (prefers-reduced-motion: reduce) {
-    .feature:global(.in) .f-icon { animation: none; }
+    .feature:global(.in) .f-icon, .feature:global(.in.out) { animation: none; }
     .feature, .feature:global(.in) { opacity: 1; transform: none; animation: none; transition: box-shadow 0.3s var(--ease); }
     .feature::after { display: none; }
   }

@@ -36,7 +36,9 @@ export async function exportPdf(original: Uint8Array, edits: Edit[]): Promise<Ui
       restored.set(index, redactPage(mupdf, page, fixes, erases))
       page.destroy()
     }
-    const buf = doc.saveToBuffer('')
+    // garbage=compact drops objects nothing references any more, such as the page's old content stream:
+    // without it the removed text would still sit in the file, invisible but recoverable.
+    const buf = doc.saveToBuffer('garbage=compact')
     redacted = buf.asUint8Array().slice()
     buf.destroy()
   } finally {

@@ -73,8 +73,6 @@
       },
     }
   }
-  // Required by the AGPL (TypeSet uses MuPDF): visitors must be offered the source. Set at build time.
-  const SOURCE_URL = (import.meta.env.VITE_SOURCE_URL as string | undefined) || SITE.sourceUrl
 </script>
 
 <header class="top"><div class="top-inner"><Brand size="lg" /><ThemeSwitch size="lg" /></div></header>
@@ -114,7 +112,6 @@
     <p>{SITE.name} — your files never leave your device. No sign-up required.</p>
     <p>
       © {new Date().getFullYear()} {#if SITE.authorUrl}<a href={SITE.authorUrl} target="_blank" rel="noopener">{SITE.author}</a>{:else}{SITE.author}{/if}
-      {#if SOURCE_URL}· <a href={SOURCE_URL} target="_blank" rel="noopener">Source code</a>{/if}
     </p>
   </footer>
 </main>

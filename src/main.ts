@@ -1,10 +1,13 @@
 import { mount } from 'svelte'
 import './app.css'
 import App from './App.svelte'
+import { startAnalytics } from './lib/analytics'
 
 const app = mount(App, {
   target: document.getElementById('app')!,
 })
+
+startAnalytics()
 
 // Fade out the splash once the app is on screen; keep it up briefly so it never just flickers.
 const splash = document.getElementById('splash')

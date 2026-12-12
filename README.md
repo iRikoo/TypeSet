@@ -17,8 +17,11 @@ Download saves `<original-name>-edited.pdf`.
 ## Privacy
 
 Your file never leaves your device. All parsing, rendering and saving happen in your browser
-(MuPDF compiled to WebAssembly, in a Web Worker). There are no uploads, no analytics and no
-third-party requests.
+(MuPDF compiled to WebAssembly, in a Web Worker). There are no uploads.
+
+The Vercel-hosted site counts page visits with [Vercel Web Analytics](https://vercel.com/docs/analytics), which
+uses no cookies. It receives visit details such as the page address, referrer, country, browser and device type,
+and never your PDF, its name or your edits. Other builds include no analytics.
 
 ## Limits
 

@@ -115,6 +115,7 @@
     <p>
       © {new Date().getFullYear()} {#if SITE.authorUrl}<a href={SITE.authorUrl} target="_blank" rel="noopener">{SITE.author}</a>{:else}{SITE.author}{/if}
       {#if SOURCE_URL}· <a href={SOURCE_URL} target="_blank" rel="noopener">Source code</a>{/if}
+      · <a href={SITE.legalUrl} target="_blank" rel="noopener">Privacy & Terms</a>
     </p>
   </footer>
 </main>
@@ -185,7 +186,7 @@
   .feature p { margin: 0; color: var(--text-2); font-size: 15px; line-height: 1.45; }
   footer { margin-top: auto; padding-top: 80px; text-align: center; font-size: 13px; line-height: 1.6; color: var(--text-2); }
   footer p { margin: 0; }
-  footer a { color: inherit; text-decoration: none; }
+  footer a { color: inherit; text-decoration: none; white-space: nowrap; }
   footer a:hover { color: var(--text); text-decoration: underline; }
   @media (max-width: 900px) { .features { grid-template-columns: repeat(2, 1fr); } }
   @media (max-width: 560px) { .features { grid-template-columns: 1fr; } .home { padding-top: 100px; } }

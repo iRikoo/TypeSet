@@ -52,4 +52,5 @@ Pushing to `main` runs the tests, builds and deploys to GitHub Pages. The site a
 ## Licence
 
 AGPL-3.0-or-later, because this app uses [MuPDF.js](https://mupdf.com) (AGPL). See [LICENSE](LICENSE).
-If you host a copy, you must offer its source code to your users.
+If you host a copy, you must offer its source code to your users. The footer links to the repository set in
+`src/lib/site.ts` (`sourceUrl`); point it at your fork if you host a modified version.
